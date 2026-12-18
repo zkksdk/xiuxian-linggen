@@ -57,6 +57,7 @@ G.newState = function(){
     pendingBranch: null, pendingTrib: null,
     logs: [], _wound: 0,
     guide: 0,
+    rootTrial: {best:{},reward:null},
     last: Date.now()
   };
 };
@@ -107,6 +108,7 @@ G.init = function(){
   // 修复旧档被污染的词条数值（独立函数，可单独调用与测试）
   var fixedN = G.repairTreasures();
   if (fixedN && G.log) G.log('修复了 <b class="val">'+fixedN+'</b> 条异常词条数值');
+  G.restoreInterruptedBattle();
   G.syncUnlock();
   G.recalc();
 };
@@ -142,6 +144,7 @@ G.newGame = function(keepRebirth){
   var techs = keepRebirth ? G.techs : null;
   var stats = keepRebirth ? G.stats : null;
   var seen  = keepRebirth ? G.seen  : null;
+  var trial = keepRebirth ? G.rootTrial : null;
   var nm    = G.name || '无名散修';
 
   var st = G.newState();
@@ -151,6 +154,7 @@ G.newGame = function(keepRebirth){
   if (techs) { G.techs = techs; }
   if (stats) { G.stats = stats; }
   if (seen)  { G.seen = seen; }
+  if (trial) { G.rootTrial = trial; }
   G.rollInitialRoots();
   G.applyRebirthStart();
   G.recalc();
@@ -923,7 +927,12 @@ G._logImpl = logImpl;
 /* ============ 存档 ============ */
 G.serialize = function(){
   var d = {};
-  var skip = { der:1, logs:1, _wound:1 };
+  var skip = { der:1, logs:1, _wound:1, battle:1, interruptedBattle:1, offlineReport:1 };
+  if (G.battle){
+    var cfg = G.battle.cfg || {};
+    if (cfg.kind === 'tribulation' || cfg.kind === 'ascend')
+      d.interruptedBattle = { kind:cfg.kind, realm:cfg.realm };
+  }
   for (var k in G){
     if (typeof G[k] === 'function') continue;
     if (skip[k]) continue;
@@ -935,7 +944,7 @@ G.serialize = function(){
 G.save = function(){
   try{
     localStorage.setItem(SAVE_KEY, JSON.stringify(G.serialize()));
-    G._lastSave = Date.now();
+    G.last = G._lastSave = Date.now();
     return true;
   }catch(e){ console.warn('存档失败', e); return false; }
 };
@@ -944,10 +953,42 @@ G.load = function(){
     var raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     var d = JSON.parse(raw);
-    if (!d || d.ver !== 2) return false;       // 版本不符一律弃档
-    for (var k in d) G[k] = d[k];
+    if (!G.validSnapshot(d)) return false;
+    for (var k in d){
+      if (Object.prototype.hasOwnProperty.call(d,k) &&
+          k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && typeof G[k] !== 'function') G[k] = d[k];
+    }
     return true;
   }catch(e){ console.warn('读档失败', e); return false; }
+};
+G.validSnapshot = function(d){
+  return !!d && d.ver === 2 && Number.isInteger(d.node) && d.node >= 0 && d.node <= D.MAXNODE &&
+    Number.isFinite(d.qi) && d.qi >= 0 && Number.isFinite(d.spirit) && d.spirit >= 0 &&
+    d.roots && typeof d.roots === 'object' && !Array.isArray(d.roots) &&
+    D.RK.every(function(k){ return d.roots[k] === undefined ||
+      (Number.isFinite(d.roots[k]) && d.roots[k] >= 0 && d.roots[k] <= 100); });
+};
+G.importSnapshot = function(d){
+  if (!G.validSnapshot(d)) return false;
+  d.last = Date.now();               // 导入不重复领取导出后的离线收益
+  var previous = localStorage.getItem(SAVE_KEY);
+  if (previous) localStorage.setItem(SAVE_KEY+'_before_import', previous);
+  localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+  return true;
+};
+G.restoreInterruptedBattle = function(){
+  var interrupted = G.interruptedBattle || (G.battle && G.battle.cfg);
+  G.interruptedBattle = null;
+  G.battle = null;                   // 异步回调不能 JSON 序列化
+  if (G.flags.ascending) G.flags.ascending = 0;
+  if (!interrupted) return;
+  if (interrupted.kind === 'tribulation'){
+    var ri = interrupted.realm || Math.floor((G.node + 1) / 3);
+    if (G.needTrib(ri) && G.node === ri*3 - 1){
+      delete G.flags['trib_'+ri];     // 兼容旧版开战即写成功的标记
+      G.pendingTrib = ri;
+    }
+  }
 };
 G.hardReset = function(){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
@@ -966,6 +1007,7 @@ G.settleOffline = function(){
   var now = Date.now();
   var dt = Math.max(0, (now - (G.last || now)) / 1000);
   if (dt < 20) return;
+  G.last = now;                     // 同一段离线只发放一次
   var cap = 12 * 3600;
   var eff = Math.min(dt, cap);
   G.recalc();
@@ -983,15 +1025,10 @@ G.settleOffline = function(){
   G.spirit += sp;
   for (var k3 in hb) G.addItem('herb', k3, hb[k3]);
   for (var k4 in or) G.addItem('ore', k4, or[k4]);
-  // 离线也会尝试突破（不触发天劫）
-  var ups = 0;
-  while (G.qi >= G.qiNeed() && G.node < D.MAXNODE){
-    var r = Math.floor(G.node/3);
-    var next = G.node + 1;
-    if (next % 3 === 0 && !G.branch[r] ) break;      // 需要选择分支，暂停
-    if (next % 3 === 0 && D.REALMS[Math.floor(next/3)] && !G.flags['trib_'+next]) break; // 需渡劫
-    G.qi -= G.qiNeed(); G.node = next; ups++;
-  }
+  // 和在线共用境界门槛；尊重自动突破开关，离线绝不替玩家迎劫。
+  if (G.auto.break && G.seen.intro) G._advance(false, true);
+  var ups = G.node - nodeBefore;
+  G.syncUnlock();
   G.recalc();
   G.offlineReport = { dt: dt, eff: eff, qi: qi, sp: sp, herb: hb, ore: or, ups: ups, nodeBefore: nodeBefore };
 };

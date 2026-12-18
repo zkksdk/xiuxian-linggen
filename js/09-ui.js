@@ -106,6 +106,10 @@ UI.handle = function(act, arg, el){
     case 'usePresetPill': G2.usePresetPill(arg); break;
 
     case 'goalGo': UI.goalGo(arg); break;
+    case 'scrollTrial': { var entry = U.$('#root-trial'); if (entry) entry.scrollIntoView({block:'nearest'}); break; }
+    case 'rootTrialStart': G2.startRootTrial(arg); break;
+    case 'rootTrialClaim': UI.confirmRootTrial(arg); break;
+    case 'gotoDao': { var card = U.$('#dao-choice'); if (card) card.scrollIntoView({block:'nearest'}); break; }
     case 'subtab': UI.sub[UI.tab] = arg; UI.renderView(); break;
     case 'statToggle': UI.statOpen = !UI.statOpen; UI.renderLeft(); break;
     case 'misPick': UI.openMissionPick(arg); break;
@@ -215,16 +219,14 @@ UI.handle = function(act, arg, el){
 /* =====================  标签栏  ===================== */
 UI.switchTab = function(k){
   var m = UI.LEGACY[k];
-  if (m){ var p = m.split(':'); UI.tab = p[0]; UI.sub[p[0]] = p[1]; }
-  else UI.tab = k;
-  var def = null;
-  UI.TABS.forEach(function(t){ if (t.k === UI.tab) def = t; });
-  if (def && def.u && !G.unlock[def.u]){
-    var hint = { roots:'境界再进一层', array:'境界再进一层', explore:'修至炼气', alch:'修至炼气',
-                 forge:'修至筑基', form:'修至筑基', sect:'修至筑基', rebirth:'修至筑基' };
-    U.toast('此路尚未开启——' + (hint[def.u] || '继续修行'));
-    return;
+  var p = m ? m.split(':') : [k];
+  var def = UI.TABS.find(function(t){ return t.k === p[0]; });
+  if (!def || (def.u && !G.unlock[def.u])){
+    U.toast('此路尚未开启，继续修炼可解锁。');
+    return false;
   }
+  UI.tab = p[0];
+  if (p[1]) UI.sub[p[0]] = p[1];
   UI.renderTabs(); UI.renderView();
 };
 UI.goto = function(k){ UI.switchTab(k); };
@@ -233,9 +235,10 @@ UI.renderTabs = function(){
   UI.TABS.forEach(function(t){
     var locked = t.u && !G.unlock[t.u];
     var b = locked ? '' : UI.tabBadge(t.k);
-    h += '<div class="tab' + (UI.tab===t.k?' on':'') + (locked?' locked':'') + '" data-act="tab" data-arg="'+t.k+'">' +
-         t.n + (b ? '<i class="badge'+(b==='gold'?' gold':'')+'"></i>' : '') + '</div>';  });
-  UI.$tabs.innerHTML = h;
+    h += '<button type="button" class="tab' + (UI.tab===t.k?' on':'') + (locked?' locked':'') + '" data-act="tab" data-arg="'+t.k+'" aria-pressed="'+(UI.tab===t.k)+'">' +
+         t.n + (b ? '<i class="badge'+(b==='gold'?' gold':'')+'"></i>' : '') + '</button>';  });
+  // 同一状态不反复替换节点，避免触屏点击和键盘焦点被两秒一次的红点刷新吃掉。
+  if (UI._tabMarkup !== h){ UI.$tabs.innerHTML = h; UI._tabMarkup = h; }
 };
 
 /* 标签页红点提示：告诉玩家「那边有东西可做」
@@ -443,7 +446,8 @@ UI.modal = function(o){
   }
   h += '<div class="mfoot">';
   if (o.cancel) h += '<button data-act="modalClose">'+o.cancel+'</button>';
-  h += '<button class="primary" data-act="modalOk">'+(o.ok||'知道了')+'</button></div></div>';
+  if (o.ok !== false) h += '<button class="primary" data-act="modalOk">'+(o.ok||'知道了')+'</button>';
+  h += '</div></div>';
   UI.$modal.innerHTML = h;
   UI.$modal.classList.add('on');
   UI._modalCb = o;
@@ -491,8 +495,9 @@ UI.modalClose = function(){
 };
 UI.modalOk = function(){
   var cb = UI._modalCb;
+  var value = cb && cb.read ? cb.read() : undefined;
   UI.closeModal();
-  if (cb && cb.onOk) cb.onOk();
+  if (cb && cb.onOk) cb.onOk(value);
 };
 UI.pickChoice = function(i){
   var cb = UI._modalCb;
@@ -509,7 +514,6 @@ UI.pickBranch = function(b){
   if (ri === null || ri === undefined || !D.BRANCHES[b]) return;
   G.branch[ri] = b;
   G.pendingBranch = null;
-  G.auto.break = true;
   G.log('你择定 <b class="val">'+b+'</b> 之路——'+ D.BRANCHES[b].desc);
   G.recalc();
   UI.closeModal();
@@ -570,30 +574,28 @@ UI.openBranchModal = function(ri){
     sub: '每一个大境界，都是一次分岔',
     body: body,
     cancel: '暂且不决',
-    ok: '凝神静气',
-    onOk: function(){ G.pendingBranch = null; G.auto.break = false; UI.toast('你选择暂不决断，突破已停（可点「择路」重开）'); UI.renderAll(); },
-    onCancel: function(){ G.pendingBranch = null; G.auto.break = false; UI.renderAll(); }
+    ok: false,
+    onCancel: function(){ UI.toast('已暂缓。回修炼页点「择路」继续。'); UI.renderAll(); }
   });
 };
 
 /* =====================  天劫弹窗  ===================== */
 UI.openTribModal = function(ri){
   var nm = G.tribName(ri);
-  var ch = G.tribChance(ri);
   var r = D.REALMS[ri];
   UI.modal({
     __pend: true,
     title: '天劫 · ' + nm,
     sub: '踏入 ' + r.n + '，天地不容',
     body: '<p>劫云自四方汇聚，压得你几乎喘不过气。</p>' +
-          '<div class="kv"><span>预估生还</span><b class="'+(ch>0.6?'pos':'neg')+'">'+U.pct(ch,0)+'</b></div>' +
+          '<div class="sub">天劫按实战结算，功法、装备和五行克制都会生效。</div>' +
           '<div class="kv"><span>因果</span><b>'+(G.karma>0?'善缘 '+Math.round(G.karma):G.karma<0?'恶业 '+Math.round(Math.abs(G.karma)):'无')+'</b></div>' +
           '<div class="kv"><span>道心</span><b>'+Math.round(G.heart)+' / '+G.maxHeart()+'</b></div>' +
           '<p class="sub">渡劫失败将境界跌落、修为尽散、道心受损。</p>',
     cancel: '压制修为（推迟）',
     ok: '迎劫！',
     onOk: function(){ G.startTribulation(ri); },
-    onCancel: function(){ G.pendingTrib = null; G.auto.break = false; UI.toast('你暂且压制修为，欲渡劫请手动点「突破」'); UI.renderAll(); }
+    onCancel: function(){ UI.toast('已压制修为。回修炼页点「渡劫」继续。'); UI.renderAll(); }
   });
 };
 
@@ -612,6 +614,19 @@ UI.askRoot = function(title, cb, onCancel){
 };
 
 /* =====================  战斗界面  ===================== */
+UI.confirmRootTrial = function(route){
+  var p=G.rootTrialRoutes(), card=p[route];
+  if ((route!=='focus'&&route!=='pair') || p.reward || !p.best[route]) return;
+  var name=D.elName(p.primary);
+  var effect=route==='focus'?name+'灵根纯度 +5':name+'纯度 +2、'+D.elName(p.partner)+'纯度 +4';
+  if (route==='pair' && (G.roots[p.partner]||0)<=0.5) effect+='。会唤醒第二条灵根，短期修炼速度可能下降';
+  UI.modal({
+    title:'记下修行心得',sub:card.title,
+    body:'<p>'+effect+'。</p><p class="sub">本档只可领取一份。另一条路线仍能免费重打。</p>',
+    cancel:'暂不领取',ok:'确认领取',
+    onOk:function(){ if(G.claimRootTrial(route)){ UI.renderAll(); U.toast('心得已录入灵根'); } }
+  });
+};
 UI.openBattle = function(){
   UI.$battle.classList.remove('hidden');
   UI.renderBattle();
@@ -623,7 +638,7 @@ UI.renderBattle = function(){
   var a = B.ally, f = B.foe;
   var ap = U.clamp(a.hp/a.maxhp,0,1), fp = U.clamp(f.hp/f.maxhp,0,1);
   var h = '<div class="bat-wrap">';
-  h += '<div class="bat-title">'+(B.cfg.kind==='tribulation'?'天 劫':(B.cfg.kind==='ascend'?'飞 升 之 劫':'斗 法'))+'</div>';
+  h += '<div class="bat-title">'+(B.cfg.kind==='tribulation'?'天 劫':(B.cfg.kind==='ascend'?'飞 升 之 劫':(B.trial?'观 心 试 炼':'斗 法')))+'</div>';
   h += '<div class="bat-top">' +
        '<span class="tag '+(B.auto?'jade':'gold')+'">'+(B.auto?'自动':'手动')+'</span>' +
        '<span class="tag">回合 '+B.turn+'</span>' +
@@ -639,22 +654,29 @@ UI.renderBattle = function(){
        '<div class="bat-hp foe"><i style="width:'+(fp*100)+'%"></i><span>'+U.fmt(f.hp)+' / '+U.fmt(f.maxhp)+'</span></div>' +
        '<div class="sub">攻 '+(f.atk).toFixed(1)+'　防 '+(f.def).toFixed(1)+'　速 '+(f.spd).toFixed(1)+'</div></div>';
   h += '</div>';
+  if (B.trial){
+    var intent=G.rootTrialIntent(B), meter=B.trial.route==='focus'?'锋意 '+B.trial.charge+'/2':(B.trial.mark?'引灵印已亮 · 可共鸣':'无引灵印 · 先引灵');
+    h += '<div class="trial-intent"><b>'+intent.n+'</b><span>'+meter+'</span><div>'+intent.desc+'</div></div>';
+  }
   h += '<div class="bat-log" id="batlog">';
   B.log.slice(-60).forEach(function(l){ h += '<div class="'+l.c+'">'+l.t+'</div>'; });
   h += '</div>';
   // 技能
   h += '<div class="bat-skills">';
   a.skills.forEach(function(s,i){
-    var dis = (s.cur>0) || !B.waiting && !B.auto;
-    h += '<button class="'+(s.cur>0?'':'primary')+'" data-act="batSkill" data-arg="'+i+'" '+(s.cur>0?'disabled':'')+'>' +
-         s.n + (s.cur>0 ? ' <span class="tag mute">'+s.cur+'</span>' : ' <span class="tag mute">'+(s.pow||1).toFixed(1)+'×</span>') + '</button>';
+    var dis = B.trial ? !G.canRootTrialSkill(B,i) : (B.over || s.cur>0 || !B.waiting && !B.auto);
+    h += '<button class="'+(dis?'':'primary')+'" data-act="batSkill" data-arg="'+i+'" '+(dis?'disabled':'')+'>' +
+         s.n + (B.trial ? '<small>'+s.d+'</small>' : (s.cur>0 ? ' <span class="tag mute">'+s.cur+'</span>' : ' <span class="tag mute">'+(s.pow||1).toFixed(1)+'×</span>')) + '</button>';
   });
   h += '</div>';
   h += '<div class="btnrow" style="justify-content:space-between">';
+  if (B.trial) h += '<button data-act="batFlee">退出练习</button><span class="sub">选一招才推进回合</span>';
+  else {
   h += '<button data-act="batAuto">'+(B.auto?'切手动':'切自动')+'</button>';
   h += '<span><button data-act="batSpeed" data-arg="1">×1</button> <button data-act="batSpeed" data-arg="2">×2</button> <button data-act="batSpeed" data-arg="4">×4</button> ' +
        '<button data-hold="1">按住加速</button></span>';
   if (B.cfg.kind !== 'tribulation' && B.cfg.kind !== 'ascend') h += '<button class="danger" data-act="batFlee">遁走</button>';
+  }
   h += '</div>';
   h += '</div>';
   UI.$battle.innerHTML = h;
@@ -914,11 +936,9 @@ UI.afterUsePill = function(){
 
 /* 点击「当前指引」：执行对应动作、或跳到对应标签页 */
 UI.goalGo = function(i){
-  var g = G.goals()[parseInt(i, 10)];
-  if (!g) return;
+  var g = (UI._visibleGoals || [])[parseInt(i, 10)];
+  if (!g || UI.switchTab(g.tab) === false) return;
   if (g.act) UI.handle(g.act, g.arg, null);
-  UI.switchTab(g.tab);      // 无论有没有动作，都跳到相关页面
-  UI.renderAll();
 };
 
 UI.detailTreasure = function(id){
@@ -1114,15 +1134,16 @@ UI.importSave = function(){
     sub:'粘贴存档文本',
     body:'<textarea id="impbox" style="width:100%;height:130px;background:#0b0d0a;color:#b9b09a;border:1px solid rgba(201,168,106,.3);border-radius:6px;font-size:11px"></textarea>',
     cancel:'取消', ok:'导入',
-    onOk: function(){
-      var v = U.$('#impbox'); v = v ? v.value.trim() : '';
-      if (!v) return;
+    read: function(){ var field = U.$('#impbox'); return field ? field.value.trim() : ''; },
+    onOk: function(v){
+      if (!v){ U.toast('请先粘贴存档文本'); return; }
       try{
         var s = decodeURIComponent(escape(atob(v)));
         var d = JSON.parse(s);
-        for (var k in d) G[k] = d[k];
-        G.recalc(); G.syncUnlock(); UI.renderAll();
-        U.toast('导入成功');
+        if (!G.importSnapshot(d)) throw new Error('Invalid save');
+        // 避免 beforeunload 把旧的内存状态盖回去。
+        G.save = function(){ return true; };
+        location.reload();
       }catch(e){ U.toast('存档格式有误'); }
     }
   });

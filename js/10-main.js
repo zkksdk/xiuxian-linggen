@@ -57,7 +57,6 @@ function frame(ts){
 }
 
 /* 视图内动态字段的局部刷新（避免整页重绘） */
-UI._emptySince = 0;
 UI.liveTick = function(){
   var el = U.$('#cbar');
   var pend = (G.pendingBranch !== null) ? 'branch' : (G.pendingTrib !== null ? 'trib' : null);
@@ -84,18 +83,6 @@ UI.liveTick = function(){
     if (bb.textContent !== want) bb.textContent = want;
   }
 
-  // 未决的抉择若没有弹窗在显示（被别的弹窗顶掉了），自动补开一次，避免卡死突破
-  if (!pend){ UI._emptySince = 0; }
-  else if (UI.$modal.classList.contains('on')){ UI._emptySince = 0; }
-  else {
-    if (!UI._emptySince) UI._emptySince = Date.now();
-    else if (Date.now() - UI._emptySince > 900 && !G.secretActive){
-      UI._emptySince = 0;
-      if (G.pendingBranch !== null) UI.openBranchModal(G.pendingBranch);
-      else UI.openTribModal(G.pendingTrib);
-    }
-  }
-
   var spn = U.$('#spiritHud');
   if (spn) spn.textContent = U.fmt(G.spirit);
 
@@ -117,7 +104,7 @@ function showOffline(rep){
   if (hn) lines += '<div class="kv"><span>灵草</span><b>共 ' + hn + ' 株</b></div><div class="sub" style="margin-bottom:4px">' + hb.join('、') + (hn > 5 ? ' 等' : '') + '</div>';
   if (on) lines += '<div class="kv"><span>矿石</span><b>共 ' + on + ' 块</b></div><div class="sub" style="margin-bottom:4px">' + ob.join('、') + (on > 5 ? ' 等' : '') + '</div>';
   if (rep.ups) lines += '<div class="kv"><span>境界</span><b class="val">自行突破 ' + rep.ups + ' 次 → ' + D.nodeName(G.node) + '</b></div>';
-  lines += '<div class="hr"></div><div class="sub">离线期间修为积累为在线的 <b>50%</b>，宗门产出 60%。</div>';
+  lines += '<div class="hr"></div><div class="sub">离线修为与灵材为在线的 <b>50%</b>，灵石为 <b>60%</b>。</div>';
   UI.modal({
     title: '归来',
     sub: '你自入定中醒来',
@@ -132,18 +119,13 @@ function firstTime(){
     title: '灵根演化 · 问道长生',
     sub: '你不是在选一个天赋，你是在养一株活物',
     body:
-      '<p>你自凡人起步，体内九道灵根沉睡着。</p>' +
-      '<p>与世上诸法不同——你的灵根<b class="val">不会固定</b>。你修的火系功法、服下的丹药、嵌进阵眼的法宝、在奇遇里做的每一个选择，都会悄悄改写它们。</p>' +
-      '<p>相生双灵根齐齐过 80%，会<b class="val">共鸣</b>；相克双灵根齐齐过高，会<b class="neg">冲突</b>，削你修炼速度，直到你寻到调和之法。</p>' +
-      '<p>五条以上灵根纯度俱达 85%，你会觉醒<b class="val">混沌灵根</b>。</p>' +
-      '<div class="hr"></div>' +
-      '<p class="sub">修为会自动增长。每踏入一个大境界，你要择一条道途分支。<br>修至瓶颈便可轮回转世，点亮星盘获得永久加成。</p>',
-    ok: '入道',
+      '<p>修为会自行增长。你的灵根却会被功法、丹药和阵中的法宝慢慢改变。</p>' +
+      '<p>专养一根，突破更快；养一对相生灵根，两根都到 80% 就能共鸣。先看看你这具道体，再决定怎么修。</p>',
+    ok: '看看我的灵根',
     onOk: function(){
       G.seen.intro = 1;
-      setTimeout(function(){
-        if (!G.branch[0]) UI.openBranchModal(0);
-      }, 320);
+      UI.switchTab('roots');
+      G.save();
     }
   });
 }
@@ -170,12 +152,11 @@ function layoutFix(){
 /* =====================  启动  ===================== */
 function boot(){
   // 1) 载入 / 新建
-  var isNew = false, hadSave = false;
-  try{
-    hadSave = !!localStorage.getItem('xx_linggen_save_v1');
-    if (!localStorage.getItem('xx_linggen_seen_v2')){ isNew = true; localStorage.setItem('xx_linggen_seen_v2', '1'); }
-  }catch(e){}
+  var hadSave = false;
+  try { hadSave = !!localStorage.getItem('xx_linggen_save_v1'); } catch(e){}
   G.init();
+  // 老版有进度的存档保持原状；关闭未读完的首次引导不会永久跳过。
+  var isNew = !G.seen.intro && !(hadSave && (G.node > 0 || G.dao || G.rebirth.count));
 
   // 2) 首次进入：立道之名
   UI.init();
@@ -237,10 +218,18 @@ function rebalanceNotice(){
 }
 
 /* =====================  事件绑定  ===================== */
-window.addEventListener('beforeunload', function(){ G.save(); });
+window.addEventListener('beforeunload', function(){ if (running) G.save(); });
 document.addEventListener('visibilitychange', function(){
   if (document.hidden){ G.save(); running = false; }
-  else { last = 0; running = true; G.recalc(); }
+  else {
+    G.settleOffline();
+    var rep = G.offlineReport;
+    G.offlineReport = null;
+    last = 0; running = true; G.recalc();
+    if (UI.$view) UI.renderAll();
+    if (rep && rep.dt > 60 && !UI._modalCb && !G.battle) showOffline(rep);
+    if (rep) G.save();
+  }
 });
 window.addEventListener('resize', function(){
   layoutFix();

@@ -134,7 +134,7 @@ G.deal = function(att, def, skill, isAlly){
   var crit = Math.random() < att.crit;
   if (crit) dmg *= att.cdmg;
   // 特殊词条（阵眼 / 随身 皆计入）
-  if (G.hasSpecial('burst') && def.hp > def.maxhp*0.6) dmg *= 1.45;
+  if (isAlly && G.hasSpecial('burst') && def.hp > def.maxhp*0.6) dmg *= 1.45;
   dmg = Math.max(1, Math.floor(dmg));
   def.hp -= dmg;
   if (def.hp < 0) def.hp = 0;
@@ -151,7 +151,7 @@ G.deal = function(att, def, skill, isAlly){
 
   // 吸血
   var drain = (skill && skill.drain) || 0;
-  if (G.hasSpecial('drain')) drain += 0.15;
+  if (isAlly && G.hasSpecial('drain')) drain += 0.15;
   if (drain > 0){
     var h = Math.floor(dmg * drain);
     att.hp = Math.min(att.maxhp, att.hp + h);
@@ -252,7 +252,7 @@ G.autoPick = function(){
 /* 战斗主循环 */
 G.battleTick = function(dt){
   var B = G.battle;
-  if (!B || B.over) return;
+  if (!B || B.over || B.trial) return;
   var spd = G.battleSpeed * (G.battleHold ? 3 : 1);
   var step = dt * spd;
   B.timer += step;
@@ -275,15 +275,19 @@ G.battleTick = function(dt){
 };
 
 G.battleManual = function(idx){
-  var B = G.battle; if (!B) return;
+  var B = G.battle; if (!B || B.over) return;
+  if (B.trial) return G.playRootTrialTurn(idx);
+  if (B.actor !== 'ally' || (!B.auto && !B.waiting)) return;
+  if (!B.ally.skills[idx] || B.ally.skills[idx].cur > 0) return;
   B.waiting = false;
   G.allyAct(idx);
   XX.UI.renderBattle();
 };
-G.battleToggleAuto = function(){ if (G.battle) G.battle.auto = !G.battle.auto; XX.UI.renderBattle(); };
+G.battleToggleAuto = function(){ if (G.battle && !G.battle.trial) G.battle.auto = !G.battle.auto; XX.UI.renderBattle(); };
 G.battleSetSpeed = function(s){ G.battleSpeed = s; XX.UI.renderBattle(); };
 G.battleFlee = function(){
   var B = G.battle; if (!B) return;
+  if (B.trial){ G.endBattle(false,true); return; }
   if (B.cfg.kind === 'tribulation' || B.cfg.kind === 'ascend'){ XX.UI.toast('天劫之下，无处可逃！'); return; }
   if (Math.random() < 0.6){ G.blog('sys','你且战且退，脱离了战斗。'); G.endBattle(false, true); }
   else { B.fleeTried++; G.blog('bad','退路被截断，逃跑失败！'); B.timer = 0; B.actor='foe'; }
@@ -293,6 +297,14 @@ G.endBattle = function(win, fled){
   var B = G.battle; if (!B || B.over) return;
   B.over = true; B.win = !!win;
   var cfg = B.cfg;
+  if (B.trial){
+    XX.UI.closeBattle();
+    G.battle = null;
+    if (win && cfg.onWin) cfg.onWin();
+    if (!win && !fled && cfg.onLose) cfg.onLose();
+    XX.UI.renderView();
+    return;
+  }
   if (win){
     G.stats.wins++;
     var wound = 1 - B.ally.hp / B.ally.maxhp;

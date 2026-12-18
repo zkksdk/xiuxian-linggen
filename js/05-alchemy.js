@@ -238,12 +238,12 @@ G.formPreview = function(formK, gongK, ganK){
 G.builFormation = function(formK, gongK, ganK){
   var pv = G.formPreview(formK, gongK, ganK);
   if (!pv.ok){ XX.UI.toast(pv.msg); return; }
+  var f = D.FORMK[formK];
+  var cur = G.arrays[formK];
+  if (cur && cur.lv >= pv.lv){ XX.UI.toast('现有阵法（'+cur.lv+'级）不弱于此阵，无需更换；未扣灵石'); return; }
   if (G.spirit < pv.cost){ XX.UI.toast('灵石不足（需 '+U.fmt(pv.cost)+'）'); return; }
   G.addSpirit(-pv.cost);
   G.stats.forms++;
-  var f = D.FORMK[formK];
-  var cur = G.arrays[formK];
-  if (cur && cur.lv >= pv.lv){ XX.UI.toast('现有阵法（'+cur.lv+'级）不弱于此阵，无需更换'); return; }
   G.arrays[formK] = { lv: pv.lv, power: pv.score, gong: gongK, gan: ganK, el:f.el };
   G.log('布下 <b class="val">'+f.n+'</b>（'+pv.lv+'级）——'+f.desc.replace('/级','×'+pv.lv));
   G.recalc();

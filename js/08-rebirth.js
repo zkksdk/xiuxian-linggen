@@ -23,13 +23,14 @@ G.calcRebirthPoints = function(){
   pts += (G.stats.wins||0) * 0.05;
   pts += (G.jindan ? (10 - G.jindan) * 1.2 : 0);
   pts += (G.rebirth.ascends||0) * 5;
+  if (G.flags.ascended) pts += 25;   // 对应飞升弹窗承诺，仅本世结算一次
   return Math.max(1, Math.floor(pts));
 };
 
 G.rebirthPreview = function(){
   var stars = G.rebirth.stars || {};
-  var keepT = Math.min(stars.keep||0, G.treasures.length);
-  var keepSp = Math.floor(G.spirit * (stars.spirit||0) * 0.20);
+  var keepT = Math.min(Math.max(1, stars.keep||0), G.treasures.length);
+  var keepSp = Math.max(120, Math.floor(G.spirit * (stars.spirit||0) * 0.20));
   var startNode = Math.min((stars.start||0)*2, 12);
   return {
     points: G.calcRebirthPoints(),
@@ -111,8 +112,8 @@ G.doRebirth = function(force){
   // 捕获要保留的东西
   var keepTechs = U.clone(G.techs);
   // 至少保留最强的 1 件本命法宝，星盘「传承之星」可叠加
-  var keepTreasures = G.treasures.slice().sort(function(a,b){ return b.power - a.power; }).slice(0, Math.max(1, stars.keep||0));
-  var keepSpirit = Math.max(120, Math.floor(G.spirit * (stars.spirit||0) * 0.20));
+  var keepTreasures = G.treasures.slice().sort(function(a,b){ return b.power - a.power; }).slice(0, pv.keepTreasure);
+  var keepSpirit = pv.keepSpirit;
   var oldRoots = U.clone(G.roots);
   var oldName = G.name;
   var oldDao = G.dao;

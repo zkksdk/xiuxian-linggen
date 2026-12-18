@@ -27,7 +27,11 @@ G.checkBreak = function(){
 };
 
 /* 推进突破流程：分支/天劫会被拦下，其余直接突破 */
-G._advance = function(showModal){
+G._advance = function(showModal, offline, single){
+  if (G.battle || G.secretActive || G.pendingBranch !== null || G.pendingTrib !== null) return false;
+  if (G.qi < G.stepCost()) return false;
+  // 只在修炼页且没有别的对话时主动弹出；其他场景保留可点击的待办。
+  showModal = showModal && XX.UI.tab === 'cultivate' && !XX.UI._modalCb;
   // 当前所在的大境界若尚未择路，先行择路（含开局）
   var curRi = Math.floor(G.node / 3);
   if (D.REALMS[curRi] && D.REALMS[curRi].br && !G.branch[curRi]){
@@ -52,9 +56,10 @@ G._advance = function(showModal){
       }
     }
     G.doBreak();
+    if (single || G.node === 9) return true;
   }
   // 飞升判定
-  if (G.node >= D.MAXNODE && G.qi >= G.stepCost() && !G.flags.ascending && !G.flags.ascended){
+  if (!offline && G.node >= D.MAXNODE && G.qi >= G.stepCost() && !G.flags.ascending && !G.flags.ascended){
     G.startAscend();
   }
   return false;
@@ -93,6 +98,7 @@ G.doBreak = function(){
 
 /* 手动突破按钮 */
 G.tryBreak = function(){
+  if (G.battle || G.secretActive) return false;
   // 有未决的择路 / 天劫：点它就是重新打开那个选择面板（不再死路）
   if (G.pendingBranch !== null){ XX.UI.openBranchModal(G.pendingBranch); return false; }
   if (G.pendingTrib !== null){ XX.UI.openTribModal(G.pendingTrib); return false; }
@@ -100,8 +106,7 @@ G.tryBreak = function(){
     XX.UI.toast('修为不足，尚需 ' + U.fmt(G.stepCost() - G.qi) + ' 修为');
     return false;
   }
-  G.auto.break = true;                       // 手动突破视为重新开启自动
-  return G._advance(true);
+  return G._advance(true, false, !G.auto.break);
 };
 
 /* ============ 金丹品级 ============ */
@@ -144,37 +149,33 @@ G.tribTypes = function(ri){
   });
   return base;
 };
-G.tribName = function(ri){ return U.weighted(G.tribTypes(ri), 'w').k; };
-G.tribChance = function(ri){
-  // 预估成功率（用于展示）
-  var b = G.gatherBonuses();
-  var base = 0.86 - ri * 0.055;
-  base += G.heart / 400;
-  base -= Math.abs(G.karma) / 500;
-  base += b.tribulation;
-  base += (G.dao === 'wu' ? 0.06 : 0);
-  return U.clamp(base, 0.15, 0.97);
+G.tribName = function(ri){
+  var key = 'tribName_'+ri;
+  return G.flags[key] || (G.flags[key] = U.weighted(G.tribTypes(ri), 'w').k);
 };
 G.startTribulation = function(ri){
+  if (G.battle || G.secretActive || ri !== G.pendingTrib || G.qi < G.stepCost()) return;
   var nm = G.tribName(ri);
   var el = (nm.indexOf('雷')>=0 ? 'lei' : nm.indexOf('火')>=0 ? 'huo' : nm.indexOf('风')>=0 ? 'feng' : 'an');
-  G.flags['trib_'+ri] = 1;
   G.stats.tribulations++;
   G.pendingTrib = null;
   G.log('天劫将至——<b class="val">'+nm+'</b>！', 'sys');
   G.startBattle({
-    kind:'tribulation',
+    kind:'tribulation', realm: ri,
     name: nm,
     el: el,
     mult: 0.95 + ri * 0.16 - G.gatherBonuses().tribulation * 0.9,
     boss: true,
     onWin: function(){
+      G.flags['trib_'+ri] = 1;
+      delete G.flags['tribName_'+ri];
       G.stats.tribSuccess++;
       G.heart = Math.min(G.maxHeart(), G.heart + 10);
       G.log('你硬撼天劫而不倒，道心愈坚！<span class="tag jade">道心 +10</span>', 'sys');
       G.doBreak();
     },
     onLose: function(){
+      delete G.flags['tribName_'+ri];
       G.node = Math.max(0, G.node - 1);
       G.qi = 0;
       G.heart = Math.max(0, G.heart - 15);
@@ -186,7 +187,7 @@ G.startTribulation = function(ri){
 
 /* ============ 飞升 ============ */
 G.startAscend = function(){
-  if (G.flags.ascending || G.flags.ascended) return;
+  if (G.battle || G.secretActive || G.flags.ascending || G.flags.ascended) return;
   G.flags.ascending = 1;
   var ri = 9;
   G.log('九天之上雷云汇聚——<b class="val">九天玄劫</b> 降下！渡过此劫，便可飞升。', 'sys');
@@ -197,7 +198,6 @@ G.startAscend = function(){
       G.flags.ascending = 0;
       G.flags.ascended = 1;
       G.rebirth.ascends = (G.rebirth.ascends||0) + 1;
-      var pts = G.calcRebirthPoints() + 25;
       G.log('雷云散尽，天门洞开——<b class="val">你飞升了！</b>', 'sys');
       XX.UI.modal({
         title:'飞升',
@@ -245,7 +245,13 @@ G.chooseDao = function(d){
 /* ============ 当前指引：扫描状态，给出「现在最该做的事」 ============ */
 G.goals = function(){
   var out = [];
-  function push(p, t, d, tab, act, arg){ out.push({ p:p, t:t, d:d, tab:tab, act:act, arg:arg }); }
+  var unlockFor = {roots:'roots', skill:'roots', array:'array', explore:'explore',
+    sect:'sect', rebirth:'rebirth', alchemy:'alch', forge:'forge'};
+  function push(p, t, d, tab, act, arg){
+    var lock = unlockFor[tab];
+    if (lock && !G.unlock[lock]) return;
+    out.push({ p:p, t:t, d:d, tab:tab, act:act, arg:arg });
+  }
 
   /* —— 阻塞进度的事，优先级最高 —— */
   if (G.pendingBranch !== null)
@@ -253,7 +259,11 @@ G.goals = function(){
   if (G.pendingTrib !== null)
     push(99, '迎接天劫', G.tribName(G.pendingTrib) + ' 将至，渡劫成功方可继续', 'cultivate', 'break');
   if (!G.dao)
-    push(90, '立下道誓', '选择有情道或无情道——此择影响一生', 'cultivate');
+    push(90, '立下道誓', '有情道擅长宗门和回复；无情道修炼与突破更稳', 'cultivate', 'gotoDao');
+  if (G.node < 3 && !G.rootTrialRoutes().reward)
+    push(84, '打第一场观心试炼', '免费试打专修位和相生双根，体验不同的出招节奏', 'roots', 'scrollTrial');
+  if (G.node < 2)
+    push(82, '看看你的灵根', '先看哪条最强，再决定要专修还是养相生双根', 'roots');
   if (G.qi >= G.stepCost())
     push(85, '突破境界', '修为已满，可突破至「' + D.nodeName(Math.min(G.node + 1, D.MAXNODE)) + '」', 'cultivate', 'break');
 
@@ -294,7 +304,7 @@ G.goals = function(){
   /* —— 长线方向 —— */
   if (!G.secretActive) push(38, '出门游历', '探索可得灵材、法宝与奇遇', 'explore');
   if (G.node >= 15) push(34, '考虑轮回', '修至瓶颈便可转世，换永久加成、下世更快', 'rebirth');
-  if (Object.keys(G.techs).length === 0) push(30, '参悟第一门功法', '功法能显著提升战力与修炼', 'cultivate');
+  if (G.shards > 0 && Object.keys(G.techs).length === 0) push(30, '参悟第一门功法', '第一门功法会告诉你需要哪种灵根', 'skill');
 
   /* —— 兜底 —— */
   if (!out.length) push(10, '打坐修炼', '修为自动增长，静待突破即可', 'cultivate');
@@ -307,7 +317,7 @@ G.goals = function(){
 G.syncUnlock = function(){
   var n = G.node, t = G.stats.playTime || 0;
   G.unlock = {
-    roots:  n >= 1 || t > 60,
+    roots:  true,                     // 先看见灵根，再决定怎么养
     array:  n >= 1 || t > 100,
     explore:n >= 2 || t > 150,
     alch:   n >= 2 || t > 200,
@@ -321,7 +331,12 @@ G.syncUnlock = function(){
 /* ============ 每帧修炼 ============ */
 G._idleTimer = 0;
 G.tickCultivate = function(dt){
-  G.stats.playTime = (G.stats.playTime||0) + dt;
+  var prevTime = G.stats.playTime || 0;
+  G.stats.playTime = prevTime + dt;
+  if ([100,150,200,260,320,360,600].some(function(t){ return prevTime <= t && G.stats.playTime > t; })){
+    G.syncUnlock();
+    if (XX.UI.renderTabs && XX.UI.$tabs) XX.UI.renderTabs();
+  }
   var rate = G.qiRate();
   G.qi += rate * dt;
   if (G.qi > G.stats.maxQi) G.stats.maxQi = G.qi;

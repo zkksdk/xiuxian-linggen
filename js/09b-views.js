@@ -32,11 +32,11 @@ UI.view_cultivate = function(){
        '<button data-act="speedup">加速修炼 ×'+G.speedUpMult()+'（'+U.fmt(G.speedUpCost())+' 灵石 / '+Math.round(G.speedUpDur()/60)+'分钟）</button>' +
        '<button data-act="guide">修行指引</button>' +
        '</div>';
-  h += '<div class="sub" style="margin-top:6px">自动突破：'+(G.auto.break?'开':'关')+'　·　灵石 '+U.fmt(G.spirit)+'</div>';
+  h += '<div class="btnrow"><button data-act="autotoggle" data-arg="break" aria-pressed="'+G.auto.break+'">自动突破：'+(G.auto.break?'开':'关')+'</button><span class="sub">灵石 '+U.fmt(G.spirit)+'</span></div>';
   h += '</div>';
 
   /* ---------- 当前指引：现在最该做的事 ---------- */
-  var goals = G.goals();
+  var goals = UI._visibleGoals = G.goals().slice(0, 4);
   if (goals.length){
     h += '<div class="card tight"><h3>当前指引 <small>不知做什么就看这里</small></h3>';
     var g0 = goals[0];
@@ -64,9 +64,7 @@ UI.view_cultivate = function(){
     h += '<div class="kv"><span>下一境</span><b class="val">'+D.nodeName(nextNode)+'　'+note+'</b></div>';
   }
   if (willTrib){
-    var tn = G.tribName(nri), tc = G.tribChance(nri);
-    h += '<div class="kv"><span>劫名</span><b class="val">'+tn+'</b></div>';
-    h += '<div class="kv"><span>预估生还</span><b class="'+(tc>0.6?'pos':'neg')+'">'+U.pct(tc,0)+'</b></div>';
+    h += '<div class="sub">即将渡劫。先检查功法、法宝与五行克制，再决定何时迎劫。</div>';
   }
   var brs = [];
   for (var rk in G.branch){
@@ -79,7 +77,7 @@ UI.view_cultivate = function(){
 
   /* ---------- 立道 ---------- */
   if (!G.dao){
-    h += '<div class="card tight"><h3>立道</h3>' +
+    h += '<div class="card tight" id="dao-choice"><h3>立道</h3>' +
       '<p class="sub">修行之初须先明心——你欲以何证道？此择影响一生。</p>' +
       '<div class="btnrow">' +
       '<button data-act="dao" data-arg="qing">有情道（宗门/回复强）</button>' +
@@ -469,7 +467,20 @@ UI.bagPillHtml = function(){
 
 /* =====================  灵根  ===================== */
 UI.view_roots = function(){
-  var h = '';
+  var p=G.rootTrialRoutes();
+  var h = '<div class="card root-trial" id="root-trial"><h3>观心试炼 <small>无消耗 · 随时重练</small></h3>'+
+    '<p class="sub">同一只傀儡，两套借来的功法。试打不会改变灵根，通关后才决定领取哪条路线的心得。</p><div class="trial-routes">';
+  ['focus','pair'].forEach(function(k){
+    var r=p[k], record=p.best[k], focus=k==='focus';
+    h += '<div class="trial-route '+k+'"><span class="trial-seal">'+(focus?'锋':'生')+'</span><div><h4>'+r.title+'</h4>'+
+      '<div class="sub">'+(focus?'扛住两回合，把断岳留给破绽。':'引灵留印，护住重击，再共鸣回血。')+'</div></div>'+
+      '<div class="trial-record">'+(record?'通关 · '+Math.round(record.turns)+' 回合 / 剩 '+Math.round(record.hp)+' 气血':'未通关')+'</div>'+
+      '<div class="btnrow"><button class="primary" data-act="rootTrialStart" data-arg="'+k+'">'+(focus?'试打专修':'试打双根')+'</button>'+
+      (record&&!p.reward?'<button data-act="rootTrialClaim" data-arg="'+k+'">领心得</button>':'')+'</div></div>';
+  });
+  h += '</div>'+
+    (p.reward?'<p class="sub">本档已领：<b class="val">'+p[p.reward.route].title+'</b>。仍可继续试打。</p>':
+      '<p class="sub">奖励只领一份：专修 '+D.elName(p.primary)+'纯度 +5；双根主根 +2、'+D.elName(p.partner)+'纯度 +4。</p>')+'</div>';
   h += '<div class="card"><h3>九灵根 <small>活体演化</small></h3>';
   // 雷达
   h += '<canvas id="radar" width="260" height="230" style="width:100%;max-width:300px;display:block;margin:0 auto"></canvas>';
@@ -492,6 +503,13 @@ UI.view_roots = function(){
   h += '<div class="sub" style="margin-top:4px">单灵根（天灵根）修炼最速，功法选择却受限；五灵根起步缓慢，然可通学诸法，纯度齐高即可化为<b class="val">混沌灵根</b>。</div>';
   h += '</div>';
 
+  if (G.node < 3){
+    var main = G.mainRoot(), partner = D.SHENG[main];
+    h += '<div class="card tight"><h3>这世怎么养灵根</h3>' +
+      '<p class="sub">主灵根：<b class="val">'+D.ROOT[main].n+'</b> · '+(G.roots[main]||0).toFixed(1)+'%。打坐会继续提升它。</p>' +
+      (partner ? '<p class="sub">想试共鸣：'+D.ROOT[main].n+'生'+D.ROOT[partner].n+'，两根都到 80% 才会激活。可用相应属性的丹药或阵中法宝补另一根。</p>' : '') +
+      '<div class="btnrow"><button class="primary" data-act="tab" data-arg="cultivate">回修炼 · 选道誓</button></div></div>';
+  }
   // 共鸣
   var res = G.resonances();
   h += '<div class="card tight"><h3>灵根共鸣 <small>相生双方 ≥80%</small></h3>';
