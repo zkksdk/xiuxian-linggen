@@ -230,6 +230,7 @@ UI.switchTab = function(k){
     U.toast('此路尚未开启，继续修炼可解锁。');
     return false;
   }
+  if (UI.tab !== p[0] && UI.$view) UI.$view.scrollTop = 0;
   UI.tab = p[0];
   if (p[1]) UI.sub[p[0]] = p[1];
   UI.renderTabs(); UI.renderView();
@@ -241,7 +242,7 @@ UI.renderTabs = function(){
     var locked = t.u && !G.unlock[t.u];
     var b = locked ? '' : UI.tabBadge(t.k);
     h += '<button type="button" class="tab' + (UI.tab===t.k?' on':'') + (locked?' locked':'') + '" data-act="tab" data-arg="'+t.k+'" aria-pressed="'+(UI.tab===t.k)+'">' +
-         t.n + (b ? '<i class="badge'+(b==='gold'?' gold':'')+'"></i>' : '') + '</button>';  });
+         (UI.pageIcon ? UI.pageIcon(t.k) : '') + '<span class="tab-name">'+t.n+'</span>' + (b ? '<i class="badge'+(b==='gold'?' gold':'')+'"></i>' : '') + '</button>';  });
   // 同一状态不反复替换节点，避免触屏点击和键盘焦点被两秒一次的红点刷新吃掉。
   if (UI._tabMarkup !== h){ UI.$tabs.innerHTML = h; UI._tabMarkup = h; }
 };
@@ -301,21 +302,21 @@ UI.renderHUD = function(){
     buffs += '<span class="tag purple">'+b.name+' '+U.fmtTimeShort(left)+'</span>';
   });
   UI.$hud.innerHTML =
-    '<div class="hud-row">' +
+    '<div class="hud-row hud-identity">' +
       '<span class="hud-name">'+U.esc(G.name)+'</span>' +
       '<span class="hud-realm">'+nm+(G.jindan?' · '+D.jindanName(G.jindan)+'丹':'')+'</span>' +
-      '<span class="hud-chip">灵石 <b>'+U.fmt(G.spirit)+'</b></span>' +
-      '<span class="hud-chip">道心 <b>'+Math.round(G.heart)+'/'+G.maxHeart()+'</b></span>' +
-      '<span class="hud-chip">因果 <b class="'+(G.karma>=0?'pos':'neg')+'">'+(G.karma>0?'+':'')+Math.round(G.karma)+'</b></span>' +
-      '<span class="hud-chip">战力 <b>'+U.fmt(st.power)+'</b></span>' +
-      '<span class="hud-chip">'+(G.dao?D.DAOS[G.dao].n:'未立道')+'</span>' +
+      '<span class="hud-chip hud-spirit">灵石 <b>'+U.fmt(G.spirit)+'</b></span>' +
+      '<span class="hud-chip hud-minor">道心 <b>'+Math.round(G.heart)+'/'+G.maxHeart()+'</b></span>' +
+      '<span class="hud-chip hud-minor">因果 <b class="'+(G.karma>=0?'pos':'neg')+'">'+(G.karma>0?'+':'')+Math.round(G.karma)+'</b></span>' +
+      '<span class="hud-chip hud-power">战力 <b>'+U.fmt(st.power)+'</b></span>' +
+      '<span class="hud-chip hud-minor">'+(G.dao?D.DAOS[G.dao].n:'未立道')+'</span>' +
     '</div>' +
-    '<div class="hud-row" style="margin-top:4px">' +
+    '<div class="hud-row hud-progress">' +
       '<div class="hud-bar gold"><i style="width:'+(prog*100).toFixed(2)+'%"></i><span>'+(prog>=1?'可突破！':(prog*100).toFixed(1)+'%')+'</span></div>' +
       '<span class="rate"> +'+U.fmt(G.qiRate())+'/秒</span>' +
       '<span class="hud-chip">'+U.fmt(G.qi)+' / '+U.fmt(need)+'</span>' +
     '</div>' +
-    '<div class="hud-row" style="margin-top:3px">' +
+    '<div class="hud-row hud-lineage">' +
       '<div class="hud-roots">'+rootChips+'</div>' +
       '<div style="flex:1"></div>'+ buffs +
     '</div>';
@@ -356,6 +357,12 @@ UI.renderLeft = function(){
     '<div class="kv"><span>宗门产出</span><b class="'+(b.sect>=0?'pos':'neg')+'">'+(b.sect>=0?'+':'')+U.pct(b.sect,0)+'</b></div>' +
     '<div class="kv"><span>机缘</span><b>+'+U.pct(b.luck,0)+'</b></div>' +
     '<div class="kv"><span>突破/渡劫</span><b class="pos">+'+U.pct(b.breakthrough,0)+'</b></div>' +
+    '</div></div>';
+  // 窄屏顶栏只保留高频值，展开道体仍可查看低频属性。
+  if (narrow) h += '<div class="card tight"><h3>心境</h3><div class="statgrid">'+
+    '<div class="kv"><span>道心</span><b>'+Math.round(G.heart)+' / '+G.maxHeart()+'</b></div>'+
+    '<div class="kv"><span>因果</span><b>'+Math.round(G.karma)+'</b></div>'+
+    '<div class="kv"><span>所立之道</span><b>'+(G.dao?D.DAOS[G.dao].n:'未立道')+'</b></div>'+
     '</div></div>';
   // 分支
   var brs = '';
@@ -404,13 +411,16 @@ UI.renderView = function(){
   var def = null;
   UI.TABS.forEach(function(t){ if (t.k === UI.tab) def = t; });
   var h = '';
+  UI.$view.setAttribute('data-page', UI.tab);
   if (def && def.subs && def.subs.length){
     var cur = UI.sub[UI.tab];
     if (!cur || !def.subs.some(function(s){ return s.k === cur; })) cur = def.subs[0].k;
     UI.sub[UI.tab] = cur;
-    h += '<div class="subbar">';
+    UI.$view.setAttribute('data-subpage', cur);
+    if (UI.pageIntro) h += UI.pageIntro(UI.tab, cur);
+    h += '<div class="subbar" aria-label="当前页面分栏">';
     def.subs.forEach(function(s){
-      h += '<span class="subtab' + (s.k === cur ? ' on' : '') + '" data-act="subtab" data-arg="' + s.k + '">' + s.n + '</span>';
+      h += '<button type="button" class="subtab' + (s.k === cur ? ' on' : '') + '" data-act="subtab" data-arg="' + s.k + '" aria-pressed="'+(s.k===cur)+'">' + s.n + '</button>';
     });
     h += '</div>';
     var sd = null;
@@ -421,7 +431,8 @@ UI.renderView = function(){
   } else {
     var fn2 = UI['view_' + UI.tab];
     if (!fn2){ UI.$view.innerHTML = '<div class="empty">此路未开</div>'; return; }
-    h = fn2.call(UI);
+    UI.$view.removeAttribute('data-subpage');
+    h = (UI.pageIntro ? UI.pageIntro(UI.tab) : '') + fn2.call(UI);
   }
   UI.$view.innerHTML = h;
   if (UI[UI.tab + '_after']) UI[UI.tab + '_after']();
@@ -440,12 +451,12 @@ UI.modal = function(o){
     UI._queue.push(o);
     return;
   }
-  var h = '<div class="modal"><h2>'+ (o.title||'') + (o.sub?'<small>'+o.sub+'</small>':'') +'</h2>';
+  var h = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><h2 id="modal-title">'+ (o.title||'') + (o.sub?'<small>'+o.sub+'</small>':'') +'</h2>';
   if (o.body) h += '<div class="mbody">'+(o.body)+'</div>';
   if (o.choices && o.choices.length){
     h += '<div style="margin-top:10px">';
     o.choices.forEach(function(c,i){
-      h += '<div class="choice'+(c.dis?' dis':'')+'" data-act="modalChoice" data-arg="'+i+'"><div class="ct">'+c.t+'</div>'+(c.d?'<div class="cd">'+c.d+'</div>':'')+'</div>';
+      h += '<button type="button" class="choice'+(c.dis?' dis':'')+'" data-act="modalChoice" data-arg="'+i+'" '+(c.dis?'disabled':'')+'><span class="ct">'+c.t+'</span>'+(c.d?'<span class="cd">'+c.d+'</span>':'')+'</button>';
     });
     h += '</div>';
   }
@@ -569,7 +580,7 @@ UI.openBranchModal = function(ri){
       var nm = {atk:'攻击',def:'防御',hp:'气血',spd:'速度',crit:'暴击',cdmg:'暴伤',cult:'修炼',heal:'回复',alch:'炼丹',forge:'炼器',form:'阵法',sect:'宗门',luck:'机缘',all:'全属性',heart:'道心',karmaGood:'善缘',karmaBad:'魔道',herb:'灵草',tribulation:'渡劫',breakthrough:'突破',spd2:''}[k]||k;
       if (typeof v === 'number') eff.push(nm + (Math.abs(v)<1 ? ' '+(v>0?'+':'')+Math.round(v*100)+'%' : ' '+(v>0?'+':'')+v));
     }
-    body += '<div class="branch" data-act="pickBranch" data-arg="'+b+'"><b>'+b+'</b><span>'+br.desc+'<br>' + eff.join('　') + '</span></div>';
+    body += '<button type="button" class="branch" data-act="pickBranch" data-arg="'+b+'"><b>'+b+'</b><span>'+br.desc+'<br>' + eff.join('　') + '</span></button>';
   });
   body += '</div>';
   UI._branchRi = ri;
@@ -642,8 +653,8 @@ UI.renderBattle = function(){
   var B = G.battle; if (!B) return;
   var a = B.ally, f = B.foe;
   var ap = U.clamp(a.hp/a.maxhp,0,1), fp = U.clamp(f.hp/f.maxhp,0,1);
-  var h = '<div class="bat-wrap">';
-  h += '<div class="bat-title">'+(B.cfg.kind==='tribulation'?'天 劫':(B.cfg.kind==='ascend'?'飞 升 之 劫':(B.trial?'观 心 试 炼':'斗 法')))+'</div>';
+  var h = '<div class="bat-wrap" role="dialog" aria-modal="true" aria-labelledby="duel-title">';
+  h += '<h2 class="bat-title" id="duel-title">'+(B.cfg.kind==='tribulation'?'天 劫':(B.cfg.kind==='ascend'?'飞 升 之 劫':(B.trial?'观 心 试 炼':'斗 法')))+'</h2>';
   h += '<div class="bat-top">' +
        '<span class="tag '+(B.auto?'jade':'gold')+'">'+(B.auto?'自动':'手动')+'</span>' +
        '<span class="tag">回合 '+B.turn+'</span>' +

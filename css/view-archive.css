@@ -1,0 +1,272 @@
+/* 青崖问道：随身器匣与轮回星册。所有规则只落在这两页。 */
+#view:is([data-page="character"], [data-page="rebirth"]) {
+  --archive-ink: #0b1618;
+  --archive-panel: #132326;
+  --archive-deep: #102024;
+  --archive-jade: #afe0c7;
+  --archive-ivory: #f1ead7;
+  --archive-brass: #d7b477;
+  --archive-cinnabar: #e9a58c;
+  --archive-muted: #b8c8bf;
+  --archive-line: #355052;
+  --archive-faint: #294245;
+}
+#view:is([data-page="character"], [data-page="rebirth"]) > .card {
+  min-width: 0;
+  border: 1px solid var(--archive-line);
+  background: linear-gradient(140deg, #162a2c, var(--archive-panel) 52%);
+  box-shadow: 0 1px 0 rgba(175,224,199,.06) inset;
+}
+#view:is([data-page="character"], [data-page="rebirth"]) h3 {
+  color: var(--archive-ivory);
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+}
+#view:is([data-page="character"], [data-page="rebirth"]) h3 small {
+  color: var(--archive-jade);
+}
+#view:is([data-page="character"], [data-page="rebirth"]) :is(.sub,.empty) {
+  color: var(--archive-muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+}
+#view:is([data-page="character"], [data-page="rebirth"]) :is(.eqcell,.bagitem,.star,button,.chip,.subtab):focus-visible {
+  outline: 2px solid var(--archive-jade);
+  outline-offset: 2px;
+}
+
+/* 人物：深色凹槽承托空位；已佩戴的法宝是一块带边的青玉。 */
+#view[data-page="character"] > .subbar {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin-bottom: 10px;
+  gap: 5px;
+  padding: 4px;
+  background: var(--archive-ink);
+  border: 1px solid var(--archive-faint);
+  border-radius: 10px;
+}
+#view[data-page="character"] .subtab {
+  min-width: 0;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  color: var(--archive-muted);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: .875rem;
+  line-height: 1.25;
+}
+#view[data-page="character"] .subtab.on {
+  background: #203a38;
+  border-color: #52796d;
+  color: var(--archive-ivory);
+}
+#view[data-page="character"] .eqgrid {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 7px;
+  margin-block: 3px 10px;
+}
+#view[data-page="character"] .eqcell {
+  position: relative;
+  min-width: 0;
+  min-height: 84px;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 9px 8px 8px;
+  border: 1px solid #40585a;
+  border-radius: 8px;
+  background: linear-gradient(158deg, #102124, var(--archive-ink));
+  box-shadow: 0 2px 4px #070f10 inset;
+}
+#view[data-page="character"] .eqcell::before {
+  content: "";
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid #66837b;
+  border-right: 1px solid #66837b;
+  pointer-events: none;
+}
+#view[data-page="character"] .eqcell.full {
+  border-color: #68988a;
+  background: radial-gradient(at 88% 22%, #2b4945, transparent 55%),linear-gradient(150deg,#1a3533,#132425);
+  box-shadow: 0 1px 0 #4c746a inset, 0 -2px 0 #0a1516 inset;
+}
+#view[data-page="character"] .eqcell.fit {
+  border-color: var(--archive-brass);
+  box-shadow: 0 0 0 1px #5d5841 inset, 0 1px 0 #b89962 inset;
+}
+#view[data-page="character"] .eqcell.fit::before { border-color: var(--archive-brass); }
+#view[data-page="character"] .eqcell:hover,
+#view[data-page="character"] .bagitem[data-act]:hover { border-color: var(--archive-jade); }
+#view[data-page="character"] .eqcell .en {
+  font-size: .75rem;
+  color: var(--archive-muted);
+  margin-inline-end: 8px;
+  letter-spacing: .045em;
+}
+#view[data-page="character"] .eqcell .et {
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+#view[data-page="character"] .eqcell:not(.full) .et { opacity: .85 !important; }
+#view[data-page="character"] .eqcell .eg { color: var(--archive-brass); font-size: .75rem; }
+#view[data-page="character"] .eqcell:not(.full) .eg { color: var(--archive-muted); }
+
+#view[data-page="character"] :is(.tech-row,.bagitem) {
+  min-width: 0;
+  border-color: var(--archive-line);
+  border-radius: 8px;
+  background: var(--archive-deep);
+  padding: 8px 9px;
+}
+#view[data-page="character"] .tech-row.got { background: #19302f; border-color: #507369; }
+#view[data-page="character"] .tech-row[style*="dashed"] { opacity: .80 !important; }
+#view[data-page="character"] .tech-row[style*="dashed"] .tn { color: var(--archive-muted) !important; }
+#view[data-page="character"] .tech-row .tn,
+#view[data-page="character"] .bagitem .bn {
+  color: var(--archive-ivory);
+  font-size: .875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#view[data-page="character"] .tech-row .te,
+#view[data-page="character"] .bagitem .bd {
+  color: var(--archive-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#view[data-page="character"] .tech-row .tb {
+  flex-wrap: wrap;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 4px;
+}
+#view[data-page="character"] .tech-row .tb button {
+  min-height: 38px;
+  font-size: .75rem;
+  padding: 4px 7px;
+}
+#view[data-page="character"] .baggrid {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,135px),1fr));
+  gap: 6px;
+}
+#view[data-page="character"] .bagitem[data-act] { cursor: pointer; min-height: 54px; }
+#view[data-page="character"] .chipbar > .chip {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#view[data-page="character"] .chipbar > .chip.on { color: var(--archive-ivory); background: #24443e; border-color: #5e8273; }
+
+/* 轮回：先读今生结算，再点亮星盘，卷尾是历次轮回。 */
+#view[data-page="rebirth"] > .card:first-of-type {
+  background:
+    radial-gradient(ellipse at 91% -8%, #34524b 0%, #1a3031 30%, transparent 66%),
+    linear-gradient(145deg,#172a2d,var(--archive-ink));
+  border-color: #648379;
+}
+#view[data-page="rebirth"] > .card > .kv {
+  gap: 10px;
+  padding-block: 5px;
+  min-width: 0;
+  color: var(--archive-muted);
+}
+#view[data-page="rebirth"] > .card > .kv > b {
+  min-width: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  color: var(--archive-ivory);
+}
+#view[data-page="rebirth"] > .card > .kv > b.val { color: var(--archive-brass); }
+#view[data-page="rebirth"] > .card:first-of-type :is(.kv:nth-child(2),.kv:nth-child(7)) > b {
+  font-size: 1rem;
+  color: var(--archive-brass);
+}
+#view[data-page="rebirth"] .btnrow > button {
+  min-height: 42px;
+}
+#view[data-page="rebirth"] .btnrow > .primary {
+  background: #25483e;
+  border-color: #62887a;
+  color: var(--archive-ivory);
+}
+#view[data-page="rebirth"] > .card:has(.star-grid) {
+  background:
+    radial-gradient(circle at 12px 18px,#5c7d74 0 1px,transparent 1.5px) 0 0 / 61px 53px,
+    radial-gradient(circle at 24px 9px,#5a5141 0 1px,transparent 1.5px) 0 0 / 89px 47px,
+    #0f2024;
+}
+#view[data-page="rebirth"] .star-grid {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,142px),1fr));
+  gap: 7px;
+}
+#view[data-page="rebirth"] .star {
+  min-width: 0;
+  min-height: 99px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 9px 9px 8px;
+  border: 1px solid var(--archive-line);
+  border-radius: 8px;
+  background: linear-gradient(143deg,#13282c,#0d1b1e 70%);
+  box-shadow: 0 1px 0 #274246 inset;
+  cursor: pointer;
+}
+#view[data-page="rebirth"] .star::before {
+  content: "";
+  display: block;
+  margin: 2px 0 3px 2px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #7b9d91;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+#view[data-page="rebirth"] .star.lit {
+  border-color: #6e927f;
+  background: radial-gradient(ellipse at 12% 10%,#274c42,transparent 66%),#112529;
+  box-shadow: 0 1px 0 #3e655d inset;
+}
+#view[data-page="rebirth"] .star.lit::before { background: var(--archive-jade); border-color: var(--archive-jade); }
+#view[data-page="rebirth"] .star.max { opacity: 1; border-color: #917952; }
+#view[data-page="rebirth"] .star.max::before { background: var(--archive-brass); border-color: var(--archive-brass); }
+#view[data-page="rebirth"] .star:hover { border-color: var(--archive-jade); }
+#view[data-page="rebirth"] .star b { color: var(--archive-ivory); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+#view[data-page="rebirth"] .star i { color: var(--archive-muted); font-size: .75rem; }
+#view[data-page="rebirth"] .star .sub { font-size: .75rem; color: var(--archive-brass); }
+#view[data-page="rebirth"] .star .lv { top: 7px; right: 8px; color: var(--archive-jade); font-size: .75rem; font-variant-numeric: tabular-nums; }
+#view[data-page="rebirth"] > .card:has(.star-grid) + .card {
+  border-inline-start: 3px solid #937a54;
+  background: linear-gradient(90deg,#24302d,var(--archive-panel) 22%);
+}
+
+@media (max-width: 610px) {
+  #view[data-page="character"] .tech-row { flex-wrap: wrap; }
+  #view[data-page="character"] .tech-row .tm { flex: 1 1 100%; }
+  #view[data-page="character"] .tech-row .tb { justify-content: flex-start; }
+  #view[data-page="character"] .tech-row .tb button { min-height: 42px; }
+}
+@media (max-width: 420px) {
+  #view[data-page="character"] .eqgrid { gap: 5px; }
+  #view[data-page="character"] .eqcell { min-height: 79px; padding-inline: 6px; }
+  #view[data-page="character"] .eqcell .et { font-size: .8125rem; }
+  #view[data-page="rebirth"] .star-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+  #view[data-page="rebirth"] .star { min-height: 94px; padding-inline: 7px; }
+  #view[data-page="rebirth"] .btnrow > button { flex: 1 1 auto; }
+}
+@media (max-width: 270px) {
+  #view[data-page="character"] .eqgrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #view[data-page="rebirth"] .star-grid { grid-template-columns: 1fr; }
+}

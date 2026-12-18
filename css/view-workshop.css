@@ -1,0 +1,275 @@
+/* 青崖问道：工坊与杂录；仅样式，不改变交互、DOM 次序或滚动。 */
+#view[data-page="workshop"],
+#view[data-page="misc"] {
+  --ledger-ink:#0b1618;
+  --ledger-base:#132326;
+  --ledger-raised:#1a2d2f;
+  --ledger-mint:#afe0c7;
+  --ledger-paper:#f1ead7;
+  --ledger-muted:#a9bbb5;
+  --ledger-brass:#d7b477;
+  --ledger-error:#e9a58c;
+  --ledger-line:#344b47;
+  color:var(--ledger-paper);
+  overflow-wrap:anywhere;
+}
+
+#view[data-page="workshop"] .card {
+  --craft-accent:var(--ledger-mint);
+  padding:clamp(14px,2.4%,22px);
+  margin-block:0 12px;
+  background:linear-gradient(155deg,#192f30 0%,var(--ledger-base) 38%,#101c1f 100%);
+  border:1px solid var(--ledger-line);
+  border-radius:12px;
+}
+#view[data-page="workshop"] .card:has([data-act="alchDo"]) { --craft-accent:#bde0a5; }
+#view[data-page="workshop"] .card:has([data-act="forgeDo"]) { --craft-accent:#e3bc88; }
+#view[data-page="workshop"] .card:has([data-act="fmBuild"]) { --craft-accent:#b1d4dc; }
+#view[data-page="workshop"] .card:has([data-act="alchDo"]),
+#view[data-page="workshop"] .card:has([data-act="forgeDo"]),
+#view[data-page="workshop"] .card:has([data-act="fmBuild"]) {
+  background:
+    radial-gradient(ellipse at 96% -20%, color-mix(in srgb,var(--craft-accent) 25%,transparent),transparent 61%),
+    linear-gradient(155deg,#1b3030 0%,#142527 45%,#101d20 100%);
+  border-block-start:2px solid var(--craft-accent);
+}
+#view[data-page="workshop"] .card h3,
+#view[data-page="misc"] .card h3 {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:0 .7rem;
+  color:var(--ledger-paper);
+  font-size:clamp(17px,3.25vw,21px);
+  line-height:1.35;
+  letter-spacing:.1em;
+  padding-block-end:8px;
+  margin-block-end:9px;
+  border-block-end:1px solid var(--ledger-line);
+}
+#view[data-page="workshop"] .card h3 small,
+#view[data-page="misc"] .card h3 small {
+  font-size:12px;
+  font-weight:600;
+  line-height:1.5;
+  letter-spacing:.08em;
+  color:var(--craft-accent,var(--ledger-mint));
+}
+#view[data-page="workshop"] .sub,
+#view[data-page="misc"] .sub,
+#view[data-page="workshop"] .li-d,
+#view[data-page="misc"] :is(.li-d,.te) {
+  color:var(--ledger-muted);
+  font-size:clamp(13px,2.65vw,14px);
+  line-height:1.7;
+}
+#view[data-page="workshop"] .sub.neg,
+#view[data-page="workshop"] .neg,
+#view[data-page="misc"] .neg { color:var(--ledger-error); }
+#view[data-page="workshop"] .val,
+#view[data-page="workshop"] .pos,
+#view[data-page="misc"] .val,
+#view[data-page="misc"] .pos { color:var(--ledger-mint); }
+
+#view[data-page="workshop"] .list-item {
+  min-height:52px;
+  align-items:center;
+  padding:8px 10px;
+  margin-block:5px;
+  border:1px dashed #42534b;
+  border-radius:8px;
+  background:#102023;
+}
+#view[data-page="workshop"] .list-item[data-act],
+#view[data-page="workshop"] .list-item.sel {
+  border-style:solid;
+  border-inline-start:3px solid var(--craft-accent);
+  background:
+    linear-gradient(90deg,color-mix(in srgb,var(--craft-accent) 10%,transparent),transparent 66%),
+    var(--ledger-base);
+}
+#view[data-page="workshop"] .list-item[data-act]:hover { border-color:var(--craft-accent); }
+#view[data-page="workshop"] .list-item .li-t {
+  color:var(--ledger-paper);
+  line-height:1.45;
+  font-size:14px;
+}
+#view[data-page="workshop"] .list-item:not([data-act]) .li-t[style*="#6f6a5c"] {
+  color:var(--ledger-muted) !important; /* Empty-slot color is inline in legacy markup. */
+}
+#view[data-page="workshop"] .kv,
+#view[data-page="misc"] .kv {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
+  align-items:start;
+  gap:8px 14px;
+  min-height:32px;
+  padding:6px 9px;
+  border-block-end:1px solid #ffffff12;
+  color:var(--ledger-muted);
+  font-size:13px;
+  line-height:1.55;
+  font-variant-numeric:tabular-nums;
+}
+#view[data-page="workshop"] .kv:nth-of-type(even),
+#view[data-page="misc"] .kv:nth-of-type(even) { background:#ffffff06; }
+#view[data-page="workshop"] .kv b,
+#view[data-page="misc"] .kv b {
+  color:var(--ledger-paper);
+  text-align:end;
+}
+#view[data-page="workshop"] .kv b:is(.val,.pos),
+#view[data-page="misc"] .kv b:is(.val,.pos) { color:var(--ledger-mint); }
+#view[data-page="workshop"] .kv b.neg,
+#view[data-page="misc"] .kv b.neg { color:var(--ledger-error); }
+#view[data-page="workshop"] .kv:has(.neg) { border-inline-start:2px solid var(--ledger-error); }
+#view[data-page="workshop"] .empty,
+#view[data-page="misc"] .empty {
+  padding:13px 12px;
+  border:1px dashed #49605a;
+  border-radius:8px;
+  background:#0e1b1e;
+  color:var(--ledger-muted);
+  text-align:start;
+  line-height:1.65;
+  font-size:13px;
+}
+#view[data-page="workshop"] #formation-note {
+  border-inline-start:2px solid var(--craft-accent);
+  padding:5px 9px;
+  background:#102024;
+  margin-block:6px;
+}
+
+#view[data-page="workshop"] .btnrow,
+#view[data-page="misc"] .btnrow { gap:6px; }
+#view[data-page="workshop"] :is(.btnrow button,button.sm,.subtab),
+#view[data-page="misc"] :is(.btnrow button,button.sm,.subtab) { min-height:42px; }
+#view[data-page="workshop"] .btnrow button,
+#view[data-page="misc"] .btnrow button {
+  white-space:normal;
+  padding-inline:12px;
+  border:1px solid #526762;
+  background:#1b3032;
+  color:var(--ledger-paper);
+}
+#view[data-page="workshop"] .btnrow button.primary:not(:disabled),
+#view[data-page="misc"] .btnrow button.primary:not(:disabled) {
+  color:#102523;
+  background:var(--craft-accent,var(--ledger-mint));
+  border-color:var(--craft-accent,var(--ledger-mint));
+  font-weight:700;
+  text-shadow:none;
+}
+#view[data-page="workshop"] button:disabled {
+  opacity:1;
+  color:#9dada6;
+  background:#263435;
+  border-color:#435651;
+  cursor:not-allowed;
+}
+#view[data-page="workshop"] :is(button,.subtab):focus-visible,
+#view[data-page="misc"] :is(button,.subtab):focus-visible {
+  outline:2px solid var(--ledger-brass);
+  outline-offset:-2px;
+}
+#view[data-page="workshop"] .subbar,
+#view[data-page="misc"] .subbar {
+  padding-block:4px 8px;
+  border-block-end:1px solid var(--ledger-line);
+}
+#view[data-page="workshop"] .subtab,
+#view[data-page="misc"] .subtab {
+  display:inline-grid;
+  place-items:center;
+  padding:6px 12px;
+  background:#182c2e;
+  color:var(--ledger-paper);
+  border:1px solid #50655f;
+}
+#view[data-page="workshop"] .subtab.on,
+#view[data-page="misc"] .subtab.on {
+  background:var(--ledger-mint);
+  color:#101f1e;
+  border-color:var(--ledger-mint);
+  font-weight:700;
+}
+/* 九宫逻辑顺序与天干顺序来自 DOM，布局不替换或排序元素。 */
+#view[data-page="workshop"] .btnrow:has(> [data-act="fmGong"]),
+#view[data-page="workshop"] .btnrow:has(> [data-act="fmGan"]) {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+#view[data-page="workshop"] .btnrow:has(> [data-act="fmGan"]) {
+  grid-template-columns:repeat(5,minmax(0,1fr));
+}
+#view[data-page="workshop"] :is([data-act="fmGong"],[data-act="fmGan"]) { padding-inline:4px; }
+#view[data-page="workshop"] :is([data-act="fmGong"],[data-act="fmGan"]).primary .tag { background:#0c2425; }
+
+/* 杂录：卷首索引、行笺、独立的存档区与危险操作区。 */
+#view[data-page="misc"] .card {
+  padding:clamp(14px,2.4%,22px);
+  margin-block:0 12px;
+  border:1px solid #3b514d;
+  border-inline-start:3px solid #799d88;
+  border-radius:8px 12px 12px 8px;
+  background:linear-gradient(96deg,#203431 0%,#17292a 8px,var(--ledger-base) 24px);
+}
+#view[data-page="misc"] .card h3 { color:var(--ledger-brass); }
+#view[data-page="misc"] .btnrow:has(> [data-act="codexTab"]) {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  background:var(--ledger-ink);
+  border:1px solid var(--ledger-line);
+  border-radius:9px;
+  padding:6px;
+}
+#view[data-page="misc"] .card > div[style*="dashed"] {
+  display:block;
+  padding:9px 0 !important; /* Ledger entries currently carry inline spacing. */
+  line-height:1.65;
+  border-color:#66847655 !important;
+}
+#view[data-page="misc"] .card > div[style*="dashed"] > .sub {
+  display:inline-block;
+  margin-inline-end:7px;
+  min-inline-size:5em;
+  font-size:12px;
+  color:var(--ledger-brass);
+  font-variant-numeric:tabular-nums;
+}
+#view[data-page="misc"] :is(.list-item,.tech-row) {
+  padding:8px 9px;
+  min-height:44px;
+  border-block-end:1px solid #56817744;
+  border-radius:4px;
+}
+#view[data-page="misc"] :is(.list-item.sel,.tech-row.got) { background:#afe0c716; }
+#view[data-page="misc"] .card:has([data-act="export"]) { border-inline-start-color:var(--ledger-mint); }
+#view[data-page="misc"] .card:has([data-act="reset"]) {
+  border-inline-start-color:var(--ledger-error);
+  background:linear-gradient(100deg,#402e2a,var(--ledger-base) 65%);
+}
+#view[data-page="misc"] .card:has([data-act="reset"]) h3,
+#view[data-page="misc"] button[data-act="reset"] { color:var(--ledger-error); }
+#view[data-page="misc"] button[data-act="reset"] { border-color:#a87768;background:#322625; }
+#view[data-page="misc"] button[data-act="autotoggle"] {
+  padding-inline:14px;
+  border:1px solid #648e7a;
+  color:var(--ledger-mint);
+  background:#1b352f;
+}
+@media(max-width:570px) {
+  #view[data-page="workshop"] .btnrow button,
+  #view[data-page="misc"] .btnrow button { min-height:44px; }
+  #view[data-page="workshop"] .btnrow:has(> [data-act="alchDo"]) > button,
+  #view[data-page="workshop"] .btnrow:has(> [data-act="forgeDo"]) > button {
+    flex:1 1 8.4rem;
+  }
+  #view[data-page="misc"] .btnrow:has(> [data-act="codexTab"]),
+  #view[data-page="workshop"] .btnrow:has(> [data-act="fmGan"]) {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  #view[data-page="workshop"] .kv,
+  #view[data-page="misc"] .kv { gap:6px;padding-inline:6px; }
+}

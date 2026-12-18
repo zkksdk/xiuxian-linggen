@@ -1,0 +1,332 @@
+/* 青崖问道：山径与宗门账册。局部样式，保留原始页面结构与事件。 */
+#view[data-page="explore"],
+#view[data-page="sect"] {
+  --world-ink: #0b1618;
+  --world-slate: #132326;
+  --world-jade: #afe0c7;
+  --world-paper: #f1ead7;
+  --world-muted: #b4c9c0;
+  --world-brass: #d7b477;
+  --world-rust: #e9a58c;
+  --world-rule: #31484a;
+  --world-brass-rule: #65543a;
+}
+
+#view[data-page="explore"] .region-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-start: 10px;
+}
+
+/* Layered topographic bands and a small pin distinguish navigation from a list. */
+#view[data-page="explore"] .region {
+  position: relative;
+  min-width: 0;
+  min-height: 96px;
+  border: 1px solid var(--world-rule);
+  border-radius: 10px;
+  padding: 11px 10px;
+  padding-inline-start: 24px;
+  cursor: pointer;
+  color: var(--world-paper);
+  background:
+    radial-gradient(ellipse at 108% -12%, rgba(159,222,195,.13), transparent 68%),
+    repeating-radial-gradient(ellipse at 114% 112%, transparent 0 16px, rgba(159,222,195,.09) 17px 18px, transparent 19px 27px),
+    linear-gradient(155deg, #1c3435, #102023 79%);
+}
+
+#view[data-page="explore"] .region::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  left: 9px;
+  top: 16px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--world-jade);
+  border-radius: 50%;
+  background: var(--world-ink);
+}
+#view[data-page="explore"] .region > b {
+  display: block;
+  color: var(--world-paper);
+  font-weight: 650;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#view[data-page="explore"] .region > span {
+  display: block;
+  margin-top: 3px;
+  color: var(--world-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#view[data-page="explore"] .region:not(.lock):not(.sel):hover {
+  border-color: var(--world-jade);
+}
+#view[data-page="explore"] .region.lock {
+  opacity: 1; /* Explicit locked copy remains legible. */
+  color: #a6b5ad;
+  background: #111d1f;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+#view[data-page="explore"] .region.lock > b { color: #c3c5b8; }
+#view[data-page="explore"] .region.lock > span { color: #a8bab0; }
+#view[data-page="explore"] .region.lock::before { border-color: #849590; }
+
+#view[data-page="explore"] .region.sel {
+  grid-column: 1 / -1;
+  border-color: #678e7b;
+  padding: 14px 12px 12px;
+  padding-inline-start: 25px;
+  box-shadow: inset 0 1px 0 rgba(175,224,199,.16);
+  background:
+    radial-gradient(ellipse at 100% 2%, rgba(175,224,199,.12), transparent 58%),
+    repeating-radial-gradient(ellipse at 105% 105%, transparent 0 17px, rgba(159,222,195,.09) 18px 19px, transparent 20px 32px),
+    linear-gradient(144deg, #214140, #132628 67%);
+}
+#view[data-page="explore"] .region.sel::before {
+  top: 22px;
+  background: var(--world-jade);
+  box-shadow: 0 0 0 3px rgba(175,224,199,.16);
+}
+#view[data-page="explore"] .region.sel > b { font-size: 19px; }
+#view[data-page="explore"] .selmark {
+  color: #152a26;
+  background: var(--world-jade);
+  border-color: transparent;
+  font-size: 11px;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  vertical-align: 2px;
+}
+#view[data-page="explore"] .region-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  margin: 12px 0 0 -12px;
+  padding: 11px 8px 0;
+  border-top: 1px dashed #668d7b;
+}
+#view[data-page="explore"] .region-acts .rw {
+  grid-column: 1 / -1;
+  width: auto;
+  color: var(--world-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#view[data-page="explore"] .region-acts .rw b { color: var(--world-paper); }
+#view[data-page="explore"] .region-acts #tripFunds {
+  color: var(--world-brass);
+  font-variant-numeric: tabular-nums;
+}
+#view[data-page="explore"] .region-acts button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 5px;
+  line-height: 1.32;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#view[data-page="explore"] .region-acts button:not(.primary):not(:disabled) {
+  color: var(--world-paper);
+  background: var(--world-ink);
+  border-color: #58746d;
+}
+#view[data-page="explore"] .region-acts button:not(.primary):enabled:hover {
+  color: var(--world-jade);
+  border-color: var(--world-jade);
+}
+#view[data-page="explore"] .region-acts button:disabled {
+  color: #a0b5aa;
+  background: #142325;
+  border-color: #425455;
+  opacity: 1;
+  filter: none;
+}
+
+#view[data-page="explore"] .journey {
+  border-color: #68583e;
+  background: linear-gradient(134deg, rgba(215,180,119,.085), transparent 56%), #142427;
+}
+#view[data-page="explore"] .journey-list {
+  list-style: none;
+  margin: 10px 0 12px;
+  padding: 0;
+}
+#view[data-page="explore"] .journey-list li {
+  display: grid;
+  min-height: 0;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 7px;
+  padding: 7px 0 7px 21px;
+  border: 0;
+  color: var(--world-paper);
+}
+#view[data-page="explore"] .journey-list li:not(:last-child)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  left: 5px;
+  top: 19px;
+  bottom: -9px;
+  border-left: 1px dashed #697f72;
+}
+#view[data-page="explore"] .journey-list li::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  left: 1px;
+  top: 12px;
+  width: 9px;
+  height: 9px;
+  z-index: 1;
+  border: 1px solid var(--world-brass);
+  border-radius: 50%;
+  background: var(--world-ink);
+}
+#view[data-page="explore"] .journey-list .done::before { background: var(--world-jade); border-color: var(--world-jade); }
+#view[data-page="explore"] .journey-list li > .sub {
+  grid-column: 1 / -1;
+  color: var(--world-muted);
+}
+#view[data-page="explore"] .journey-state {
+  position: static;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 6px;
+  color: var(--world-brass);
+  background: rgba(215,180,119,.09);
+  border: 1px solid #5a4c36;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+#view[data-page="explore"] .journey-list .done .journey-state {
+  color: var(--world-jade);
+  border-color: #4f6e61;
+  background: rgba(175,224,199,.07);
+}
+#view[data-page="explore"] .journey button,
+#view[data-page="explore"] button[data-act="secret"] {
+  min-height: 44px;
+}
+
+/* Hall architecture: staggered roof-deck engraving above a ruled ledger. */
+#view[data-page="sect"] .card:has(button[data-act="recruit"]) {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--world-brass-rule);
+  background: linear-gradient(145deg, #253835, var(--world-slate) 65%);
+}
+#view[data-page="sect"] .card:has(button[data-act="recruit"])::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  top: 8px;
+  right: 11px;
+  width: 99px;
+  height: 31px;
+  opacity: .38;
+  background:
+    linear-gradient(17deg, transparent 47%, var(--world-brass) 48% 51%, transparent 52%) 0 0 / 50% 19px no-repeat,
+    linear-gradient(-17deg, transparent 47%, var(--world-brass) 48% 51%, transparent 52%) 100% 0 / 50% 19px no-repeat,
+    linear-gradient(0deg, var(--world-brass), var(--world-brass)) 50% 17px / 86% 1px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 15px, var(--world-brass) 15px 16px) 50% 20px / 64% 8px no-repeat;
+}
+#view[data-page="sect"] .card:has(button[data-act="recruit"]) > * {
+  position: relative;
+}
+#view[data-page="sect"] .card > h3 small {
+  color: var(--world-brass);
+}
+#view[data-page="sect"] .card > .kv {
+  min-height: 37px;
+  padding: 7px 5px;
+  border-top: 1px solid #314948;
+  color: var(--world-muted);
+  font-size: 13px;
+}
+#view[data-page="sect"] .card > .kv b {
+  color: var(--world-jade);
+  font-variant-numeric: tabular-nums;
+}
+#view[data-page="sect"] .card > .btnrow > button[data-act="recruit"] {
+  min-height: 44px;
+  margin-top: 3px;
+}
+
+#view[data-page="sect"] .list-item,
+#view[data-page="sect"] .tech-row.got {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  margin-bottom: 0;
+  padding: 9px 1px 9px 9px;
+  border: 0;
+  border-left: 1px solid #57756b;
+  border-bottom: 1px solid #2e4142;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#view[data-page="sect"] .list-item:nth-of-type(even),
+#view[data-page="sect"] .tech-row.got {
+  background: rgba(175,224,199,.035);
+}
+#view[data-page="sect"] .list-item:hover {
+  border-color: #57756b;
+  border-bottom-color: #2e4142;
+  background: rgba(175,224,199,.055);
+}
+#view[data-page="sect"] .list-item .li-main,
+#view[data-page="sect"] .tech-row.got .tm {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#view[data-page="sect"] .list-item .li-t,
+#view[data-page="sect"] .tech-row.got .tn { color: var(--world-paper); font-weight: 650; }
+#view[data-page="sect"] .list-item .li-d,
+#view[data-page="sect"] .tech-row.got .te { color: var(--world-muted); font-size: 12.5px; line-height: 1.5; }
+#view[data-page="sect"] .list-item button {
+  min-height: 44px;
+  max-width: 114px;
+  padding: 6px 8px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#view[data-page="sect"] .list-item button:disabled {
+  opacity: .82;
+  filter: none;
+  color: var(--world-muted);
+  background: var(--world-ink);
+  border-color: var(--world-rule);
+}
+
+@media (min-width: 530px) {
+  #view[data-page="explore"] .region-acts {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+}
+@media (min-width: 680px) {
+  #view[data-page="explore"] .region-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+  #view[data-page="sect"] .list-item,
+  #view[data-page="sect"] .tech-row.got { padding-inline: 12px 7px; }
+}
+@media (max-width: 360px) {
+  #view[data-page="explore"] .region > b { font-size: 14px; }
+  #view[data-page="sect"] .list-item button { max-width: 94px; }
+}

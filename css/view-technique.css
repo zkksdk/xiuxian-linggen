@@ -1,0 +1,233 @@
+/* 青崖问道 · 灵根药鉴与十二阵眼。只改这两页的显示。 */
+#view:is([data-page='roots'], [data-page='array']){
+  --tech-ink:#0b1618;
+  --tech-jade:#132326;
+  --tech-mint:#afe0c7;
+  --tech-paper:#f1ead7;
+  --tech-brass:#d7b477;
+  --tech-cinnabar:#e9a58c;
+  --tech-text:#bbcbc2;
+  --tech-line:#334b49;
+}
+#view:is([data-page='roots'], [data-page='array']) > .card{
+  min-width:0;
+  padding:clamp(13px, 2.5vw, 22px);
+  border:1px solid var(--tech-line);
+  background:linear-gradient(135deg,#172a2b 0%,var(--tech-jade) 62%,#101e20 100%);
+  box-shadow:0 8px 22px #040a0a35;
+}
+#view:is([data-page='roots'], [data-page='array']) > .card > h3{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:6px 14px;
+  flex-wrap:wrap;
+  margin:0 0 12px;
+  color:var(--tech-paper);
+  font-size:clamp(18px, 2.6vw, 24px);
+  line-height:1.25;
+  letter-spacing:.08em;
+}
+#view:is([data-page='roots'], [data-page='array']) > .card > h3 > small{
+  color:var(--tech-mint);
+  font-size:12px;
+  letter-spacing:.04em;
+}
+#view:is([data-page='roots'], [data-page='array']) > .card > :is(.sub,p.sub,.empty){
+  color:var(--tech-text);
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+#view:is([data-page='roots'], [data-page='array']) .kv{
+  gap:8px;
+  font-variant-numeric:tabular-nums;
+}
+#view:is([data-page='roots'], [data-page='array']) :is(.kv,.li-main,.li-t,.li-d) { min-width:0; overflow-wrap:anywhere; }
+#view:is([data-page='roots'], [data-page='array']) :is(button,[data-act]):focus-visible{
+  outline:2px solid var(--tech-mint);
+  outline-offset:2px;
+}
+
+/* 药鉴。雷达与九道根谱并置，窄屏自动变为纵向。 */
+#view[data-page='roots'] > .card:has(> #radar){
+  background:
+    radial-gradient(ellipse at 25% 38%,#39575258,transparent 58%),
+    repeating-linear-gradient(135deg,transparent 0 15px,#84b19d08 15px 16px),
+    linear-gradient(145deg,#192d2d,var(--tech-ink));
+  border-color:#56786d;
+}
+#view[data-page='roots'] #radar{
+  min-width:0;
+  aspect-ratio:260/230;
+  height:auto;
+  margin:0 auto;
+  border:1px solid #55796c;
+  border-radius:50%;
+  background:radial-gradient(circle,#2a4c43 0%,#173331 59%,#0f2022 85%);
+  box-shadow:inset 0 0 0 5px #101f216b;
+}
+#view[data-page='roots'] .roots-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  align-content:center;
+}
+#view[data-page='roots'] .root-line{
+  min-width:0;
+  min-height:38px;
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr) 45px;
+  align-items:center;
+  gap:5px;
+  padding:4px 6px;
+  color:var(--tech-paper);
+  background:#142827;
+  border:1px solid #37544c;
+  border-radius:6px;
+}
+#view[data-page='roots'] .root-line .root-zi{
+  width:24px;height:24px;line-height:22px;
+  background:#0b1c1d;
+}
+#view[data-page='roots'] .root-line .nm:empty{ display:none; }
+#view[data-page='roots'] .root-line .bb{
+  width:100%;
+  height:7px;
+  min-width:0;
+  overflow:hidden;
+  background:var(--tech-ink);
+  border-color:#49665c;
+}
+#view[data-page='roots'] .root-line .bb i{ border-radius:inherit; transition:width .3s ease; }
+#view[data-page='roots'] .root-line .pv{
+  width:auto;
+  font-size:12px;
+  text-align:right;
+  color:var(--tech-mint);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#view[data-page='roots'] .root-line.dim{ opacity:1; background:#122121; border-color:#304644; }
+#view[data-page='roots'] .root-line.dim .nm{ color:#a4b8ad; font-size:11px; white-space:nowrap; }
+#view[data-page='roots'] .root-line.dim :is(.root-zi,.pv){ color:#a4b8ad !important; border-color:#58716a !important; }
+#view[data-page='roots'] .root-line.dim .bb{ display:none; }
+
+#view[data-page='roots'] .trial-routes{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+#view[data-page='roots'] .trial-route{
+  border:1px solid #715c3c;
+  background:linear-gradient(145deg,#38312a,#231f1c);
+  overflow-wrap:anywhere;
+}
+#view[data-page='roots'] .trial-route.pair{
+  border-color:#527765;
+  background:linear-gradient(145deg,#29453b,#142a29);
+}
+#view[data-page='roots'] .trial-route h4{ color:var(--tech-brass); }
+#view[data-page='roots'] .trial-route.pair h4{ color:var(--tech-mint); }
+#view[data-page='roots'] .trial-route :is(.sub,.trial-record){ color:var(--tech-text); }
+#view[data-page='roots'] .trial-route button{ min-height:42px; }
+
+/* 阵板。保留十二格的位置关系，让阵眼、装填和选中态一眼可辨。 */
+#view[data-page='array'] > .card:has(> .array-grid){
+  background:linear-gradient(145deg,#192a2a,#0d1d1e);
+  border-color:#546f67;
+}
+#view[data-page='array'] .array-grid{
+  display:grid;
+  width:100%;
+  max-width:720px;
+  margin:13px auto;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(4px,1.4vw,11px);
+  padding:clamp(6px,1.7vw,17px);
+  border:1px solid #536e62;
+  border-radius:12px;
+  background:
+    repeating-linear-gradient(0deg,transparent 0 35px,#b5cbb610 35px 36px),
+    repeating-linear-gradient(90deg,transparent 0 35px,#b5cbb610 35px 36px),
+    radial-gradient(ellipse,#41665b 0%,#1b3733 55%,#102527 100%);
+  box-shadow:inset 0 0 0 3px #0d1b1c83;
+}
+#view[data-page='array'] .acell{
+  min-width:0;
+  min-height:clamp(55px,13vw,94px);
+  box-sizing:border-box;
+  aspect-ratio:1/1;
+  padding:4px 3px;
+  gap:3px;
+  border-radius:7px;
+  background:#101f22;
+  border:1px dashed #638077;
+  box-shadow:inset 0 0 0 2px #1a313155;
+  transition:border-color .15s ease, background-color .15s ease;
+  -webkit-tap-highlight-color:#afe0c73b;
+}
+#view[data-page='array'] .acell:hover{ border-color:var(--tech-mint); background:#233b38; }
+#view[data-page='array'] .acell.full{ border-style:solid; border-color:#749f86; background:#213731; }
+#view[data-page='array'] .acell.hl{
+  border-style:solid;
+  border-color:var(--tech-brass);
+  background:#35382b;
+  box-shadow:0 0 0 2px #d7b47770 inset;
+}
+#view[data-page='array'] .acell .cz{
+  color:var(--tech-paper);
+  font-size:clamp(12px,2.2vw,16px);
+  font-weight:600;
+}
+#view[data-page='array'] .acell .cn{
+  max-width:100%;
+  font-size:clamp(11px,1.8vw,14px);
+  overflow-wrap:anywhere;
+  text-wrap:pretty;
+  word-break:normal;
+}
+#view[data-page='array'] .acell .cg{
+  max-width:100%;
+  font-size:clamp(10px,1.5vw,12px);
+  line-height:1.15;
+  overflow-wrap:anywhere;
+  text-align:center;
+}
+#view[data-page='array'] .array-grid + .sub{
+  padding:8px 10px;
+  color:var(--tech-paper);
+  border:1px solid #78613f;
+  border-radius:7px;
+  background:#2b2f25;
+  margin-bottom:7px;
+}
+#view[data-page='array'] > .card button{ min-height:38px; }
+#view[data-page='array'] > .card:first-of-type button{ min-height:42px; }
+#view[data-page='array'] > .card > .list-item{
+  align-items:center;
+  gap:8px;
+  padding:9px;
+  background:#142928;
+  border:1px solid #426058;
+  border-radius:8px;
+}
+#view[data-page='array'] > .card > .list-item.sel{ border-color:var(--tech-brass); }
+
+@media (min-width:1060px){
+  #view[data-page='roots'] > .card:has(> #radar){
+    display:grid;
+    align-items:center;
+    grid-template-columns:minmax(0, 1fr) minmax(0,1.05fr);
+    column-gap:16px;
+  }
+  #view[data-page='roots'] > .card:has(> #radar) > :is(h3,.hr,.kv,.sub){ grid-column:1/-1; }
+  #view[data-page='roots'] .roots-grid{ grid-template-columns:minmax(0,1fr); }
+  #view[data-page='roots'] .root-line{ min-height:28px; padding:2px 6px; }
+}
+@media (max-width:385px){
+  #view[data-page='roots'] .trial-routes{ grid-template-columns:minmax(0,1fr); }
+  #view[data-page='array'] .acell{ aspect-ratio:auto; min-height:58px; }
+}
+@media (prefers-reduced-motion:reduce){
+  #view[data-page='roots'] .root-line .bb i,
+  #view[data-page='array'] .acell{ transition:none; }
+}
