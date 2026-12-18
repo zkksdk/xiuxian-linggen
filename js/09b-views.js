@@ -35,6 +35,8 @@ UI.view_cultivate = function(){
   h += '<div class="btnrow"><button data-act="autotoggle" data-arg="break" aria-pressed="'+G.auto.break+'">自动突破：'+(G.auto.break?'开':'关')+'</button><span class="sub">灵石 '+U.fmt(G.spirit)+'</span></div>';
   h += '</div>';
 
+  if (!G.journeyStatus().claimed) h += UI.view_journey(true);
+
   /* ---------- 当前指引：现在最该做的事 ---------- */
   var goals = UI._visibleGoals = G.goals().slice(0, 4);
   if (goals.length){
@@ -705,7 +707,7 @@ UI.alchPick = function(arg){
     else if (slot.indexOf('zuo') === 0) a.zuo[parseInt(slot.slice(3),10)] = null;
     UI.renderView(); return;
   }
-  if (G.itemCount('herb', arg) <= 0) return;
+  if (G.alchRemaining(a,arg) <= 0){ U.toast('这份灵草已经用在配方里'); return; }
   // 依次填入空槽
   if (!a.jun) a.jun = arg;
   else if (!a.chen[0]) a.chen[0] = arg;
@@ -717,14 +719,9 @@ UI.alchPick = function(arg){
   UI.renderView();
 };
 UI.alchAuto = function(){
-  var keys = Object.keys(G.bag.herb).filter(function(k){ return G.bag.herb[k] > 0; });
-  if (!keys.length){ U.toast('没有灵草'); return; }
-  keys.sort(function(a,b){ return D.HK[b].t - D.HK[a].t; });
-  var jun = keys[0];
-  var others = keys.filter(function(k){ return k !== jun || G.bag.herb[k] > 1; });
-  var sheng = others.filter(function(k){ var r = D.rel(D.HK[k].el, D.HK[jun].el); return r==='sheng'||r==='bei'||r==='same'; });
-  var pick = function(i){ return sheng[i] || others[i] || null; };
-  UI.st.alch = { jun: jun, chen:[pick(0), pick(1)], zuo:[pick(2), pick(3)], shi: pick(4) };
+  var a=G.suggestAlch(UI.st.alch.jun);
+  if (!a){ U.toast('没有可用灵草'); return; }
+  UI.st.alch=a;
   UI.renderView();
 };
 UI.view_alchemy = function(){
@@ -740,7 +737,7 @@ UI.view_alchemy = function(){
     {k:'shi', n:'使', d:'引药归经', key:a.shi}
   ];
   slots.forEach(function(s){
-    if (s.key){
+    if (s.key && D.HK[s.key]){
       var hb = D.HK[s.key];
       var rel = D.rel(hb.el, a.jun ? D.HK[a.jun].el : hb.el);
       var rt = (s.k==='jun') ? '' : ' <span class="tag '+(rel==='sheng'||rel==='bei'?'jade':rel==='same'?'gold':rel==='ke'||rel==='beke'?'cinn':'mute')+'">'+D.relName[rel]+'</span>';
@@ -753,15 +750,19 @@ UI.view_alchemy = function(){
   });
   h += '<div class="hr"></div>';
   if (pv.ok){
+    var quality=D.PILL_QNAME[pv.qMin]+(pv.qMin===pv.qMax?'':'–'+D.PILL_QNAME[pv.qMax]);
     h += '<div class="kv"><span>药性</span><b class="val">'+D.PILLS[pv.kind].n+'</b>（'+D.PILLS[pv.kind].desc+'）</div>';
-    h += '<div class="kv"><span>药力</span><b class="val">'+pv.power.toFixed(2)+'</b></div>';
-    h += '<div class="kv"><span>预计品质</span><b class="val">'+D.PILL_QNAME[pv.q]+'</b></div>';
-    h += '<div class="hr"></div>';
+    h += '<div class="kv"><span>可能药力</span><b class="val">'+pv.powerMin.toFixed(2)+'–'+pv.powerMax.toFixed(2)+'</b></div>';
+    h += '<div class="kv"><span>可能品质</span><b class="val">'+quality+'</b></div>';
+    h += '<div class="sub">年份 '+pv.yearMin+'–'+pv.yearMax+'，开炉时确定。反复查看不会改变预览。</div><div class="hr"></div>';
     h += '<div class="sub">'+pv.steps.join('<br>')+'</div>';
-  } else {
-    h += '<div class="empty">'+pv.msg+'</div>';
+  } else h += '<div class="empty">'+U.esc(pv.msg)+'</div>';
+  if (pv.needs && pv.needs.length){
+    h += '<div class="kv small"><span>本炉消耗 / 库存</span><b>'+pv.needs.map(function(n){
+      return '<span class="'+(n.have<n.count?'neg':'')+'">'+U.esc(n.name)+' '+n.count+'/'+n.have+'</span>';
+    }).join('　')+'</b></div>';
   }
-  h += '<div class="btnrow"><button class="primary" data-act="alchDo">开炉炼丹</button>' +
+  h += '<div class="btnrow"><button class="primary" data-act="alchDo" '+(pv.ok?'':'disabled')+'>开炉炼丹</button>' +
        '<button data-act="alchAuto">智能配伍</button><button data-act="alchClear">清空药槽</button></div>';
   h += '</div>';
 
@@ -805,21 +806,15 @@ UI.view_alchemy = function(){
 UI.forgePick = function(arg){
   var f = UI.st.forge;
   if (arg.indexOf('clear:') === 0){ f[arg.slice(6)] = null; UI.renderView(); return; }
-  if (G.itemCount('ore', arg) <= 0) return;
+  if (G.forgeAvailable(arg,f.k1,f.k2,f.k3) <= 0){ U.toast('这份矿石已经用在配方里'); return; }
   if (!f.k1) f.k1 = arg; else if (!f.k2) f.k2 = arg; else if (!f.k3) f.k3 = arg; else { U.toast('材料槽已满'); return; }
   UI.renderView();
 };
 UI.forgeAuto = function(){
-  var keys = Object.keys(G.bag.ore).filter(function(k){ return G.bag.ore[k] > 0; });
-  if (!keys.length){ U.toast('没有矿石'); return; }
-  keys.sort(function(a,b){ return D.OK[b].t - D.OK[a].t; });
-  var k1 = keys[0];
-  var rest = keys.filter(function(k){ return k !== k1 || G.bag.ore[k] > 1; });
-  var fit = rest.filter(function(k){ var r = D.rel(D.OK[k].el, D.OK[k1].el); return r==='sheng'||r==='bei'||r==='same'; });
-  var k2 = fit[0] || rest[0] || null;
-  var fit2 = rest.filter(function(k){ var r = D.rel(D.OK[k].el, D.OK[k1].el); return r==='sheng'||r==='bei'||r==='same'; });
-  var k3 = fit2[1] || rest[1] || null;
-  UI.st.forge.k1 = k1; UI.st.forge.k2 = k2; UI.st.forge.k3 = k3;
+  var pick=G.forgeAutoPick();
+  if (!pick || !pick.k1){ U.toast('没有可用矿石'); return; }
+  var f=UI.st.forge;
+  f.k1=pick.k1; f.k2=pick.k2; f.k3=pick.k3;
   UI.renderView();
 };
 UI.view_forge = function(){
@@ -848,18 +843,21 @@ UI.view_forge = function(){
     h += '<button class="'+ (f.fire===fi.k?'primary':'') +'" data-act="forgeFire" data-arg="'+fi.k+'">'+fi.n+'</button>';
   });
   h += '</div><div class="sub">'+D.FIREK[f.fire].desc+'</div><div class="hr"></div>';
-  if (pv.ok){
+  if (pv.recipeOk){
     h += '<div class="kv"><span>属性</span><b style="color:'+D.ROOT[pv.el].c+'">'+D.ROOT[pv.el].n+'</b></div>';
     h += '<div class="kv"><span>五行贯通</span><b class="'+(pv.bonus>0?'pos':pv.bonus<0?'neg':'')+'">'+(pv.bonus>0?'+':'')+pv.bonus.toFixed(2)+'</b></div>';
     h += '<div class="kv"><span>火候</span><b class="'+(pv.fire?'pos':'neg')+'">'+(pv.fire?'相合 +1.0':'不合 +0')+'</b></div>';
-    h += '<div class="kv"><span>预计品级</span><b class="val">'+ D.gradeName(U.clamp(Math.floor(G.node/3)+pv.lv,0,11),0) +' 上下</b></div>';
+    h += '<div class="kv"><span>可能品阶</span><b class="val">'+D.gradeName(pv.gradeMin,0)+(pv.gradeMin===pv.gradeMax?'':'–'+D.gradeName(pv.gradeMax,0))+'</b></div>';
     h += '<div class="sub">'+pv.msg+'</div>';
   } else h += '<div class="empty">'+pv.msg+'</div>';
+  if (pv.shortages && pv.shortages.length){
+    h += '<div class="sub neg">'+pv.shortages.map(function(n){return U.esc(n.name)+' 需要 '+n.need+'，现有 '+n.have;}).join(' · ')+'</div>';
+  }
   // 灵材烙印预览
   if (pv.ok){
     var iv = G.forgeInfusePreview(f.k1, f.k2, f.k3, f.fire);
     if (iv.list.length){
-      h += '<div class="hr"></div><div class="sub">灵材烙印（炼成时有概率被成品继承，最多 2 条，数值现算）</div>';
+      h += '<div class="hr"></div><div class="sub">烙印候选掷中率（同词条或已满两条时跳过，非最终继承概率）</div>';
       iv.list.forEach(function(x){
         h += '<div class="kv small"><span>'+x.name+'　<span class="tag mute">来自 '+x.from+' · '+x.tier+'阶</span></span><b class="val">'+Math.round(x.p*100)+'%</b></div>';
       });
@@ -867,7 +865,7 @@ UI.view_forge = function(){
       h += '<div class="hr"></div><div class="sub">所选材料均无烙印——阶位越高越可能带烙印，用 2~3 阶料试试。</div>';
     }
   }
-  h += '<div class="btnrow"><button class="primary" data-act="forgeDo">开炉炼器</button><button data-act="forgeAuto">智能选材</button></div>';
+  h += '<div class="btnrow"><button class="primary" data-act="forgeDo" '+(pv.ok?'':'disabled')+'>开炉炼器</button><button data-act="forgeAuto">智能选材</button></div>';
   h += '</div>';
 
   h += '<div class="card"><h3>矿藏 <small>点击入炉</small></h3>';
@@ -913,11 +911,12 @@ UI.view_formation = function(){
   });
   h += '</div>';
   h += '<div class="hr"></div>';
-  h += '<div class="kv"><span>推演结果</span><b class="'+(pv.ok?'pos':'neg')+'">'+ (pv.ok ? pv.lv + ' 级阵法' : '不成阵') +'</b></div>';
-  h += '<div class="kv"><span>耗费灵石</span><b>'+U.fmt(pv.cost)+'</b></div>';
+  h += '<div class="kv"><span>可能成阵等级</span><b class="'+(pv.ok?'pos':'neg')+'">'+ (pv.ok ? pv.lvMin+(pv.lvMax===pv.lvMin?'':'–'+pv.lvMax)+' 级'+(pv.canFail?'，也可能失败':'') : '不成阵') +'</b></div>';
+  h += '<div class="kv"><span>成阵且升级才扣费</span><b>'+U.fmt(pv.cost)+' 灵石</b></div>';
+  h += '<div class="sub" id="formation-note">'+U.esc(pv.msg)+'</div>';
   h += '<div class="kv"><span>阵道造诣</span><b class="val">×'+G.formPower().toFixed(2)+'</b></div>';
   h += '<div class="hr"></div><div class="sub">'+(pv.notes||[]).join('<br>')+'</div>';
-  h += '<div class="btnrow"><button class="primary" data-act="fmBuild">布 阵</button></div>';
+  h += '<div class="btnrow"><button id="formation-build" class="primary" data-act="fmBuild" '+(pv.canBuild?'':'disabled')+'>布 阵</button></div>';
   h += '</div>';
 
   h += '<div class="card"><h3>已布之阵</h3>';
@@ -1005,9 +1004,29 @@ UI.view_sect = function(){
   return h;
 };
 
+/* =====================  开荒行记  ===================== */
+UI.view_journey = function(compact){
+  var q=G.journeyStatus();
+  var h='<div class="card tight journey"><h3>初入青云 <small>'+q.done+' / '+q.total+'</small></h3>';
+  if (q.claimed) return h+'<p class="sub">已归来，行囊里有了第一份历练所得。</p></div>';
+  h += '<ol class="journey-list">';
+  q.steps.forEach(function(step){
+    h += '<li class="'+(step.done?'done':'')+'"><b>'+U.esc(step.title)+'</b><span class="journey-state">'+(step.done?'已完成':'待完成')+'</span>'+
+         (compact?'':'<div class="sub">'+U.esc(step.detail)+'</div>')+'</li>';
+  });
+  h += '</ol><div class="sub">完成后领 '+U.fmt(q.reward.spirit)+' 灵石、'+q.reward.shards+' 枚功法碎片。跨轮回只领一次。</div>';
+  if (q.canClaim) h += '<div class="btnrow"><button class="primary" data-act="journeyClaim">领取青云历练奖励</button></div>';
+  else if (q.next){
+    var tab=q.next.tab;
+    if (tab==='explore' && !G.unlock.explore) h += '<p class="sub">探索还没开启。修至淬体后期即可前往青云山麓。</p>';
+    else if (compact || tab==='roots')
+      h += '<div class="btnrow"><button class="primary" data-act="journeyGo" data-arg="'+tab+'">'+(tab==='roots'?'前往观心试炼':'前往青云山麓')+'</button></div>';
+  }
+  return h+'</div>';
+};
 /* =====================  探索  ===================== */
 UI.view_explore = function(){
-  var h = '';
+  var h = UI.view_journey(false);
   h += '<div class="card"><h3>大千世界 <small>点选去处，就地出发</small></h3>';
   h += '<div class="region-grid">';
   D.REGIONS.forEach(function(r){
@@ -1018,15 +1037,18 @@ UI.view_explore = function(){
       '<b>'+r.n + (sel?'<span class="selmark">已选</span>':'') + '</b>' +
       '<span>' + (lock ? '需 '+D.nodeName(r.req) : r.desc) + '<br>★'+r.t+'　'+D.ROOT[r.el].n+'属</span>';
     if (sel){
-      var c = G.exploreCost(r);
+      var trip = G.exploreInfo(r.id);
       var rs = D.REGION_SPEC[r.id] || {};
-      h += '<div class="region-acts">' +
+      h += '<div class="region-acts" id="region-acts" data-region="'+r.id+'">' +
         '<div class="rw"><span class="tag gold">风土</span> ' + (rs.when || '寻常之地') +
           '　·　特产形制 <b class="val">' + (rs.type || []).map(function(k){ return D.TTK[k] ? D.TTK[k].n : k; }).join('、') + '</b></div>' +
-        '<button class="primary" data-act="explore">游历（奇遇）</button>' +
-        '<button data-act="trial">讨伐（斗法）</button>' +
-        '<button data-act="gather">采集（灵材）</button>' +
-        '<div class="rw">每次耗资约 <b class="val">'+U.fmt(c)+'</b> 灵石　·　游历有 <b class="val">16%</b> 概率撞见秘境之门</div>' +
+        '<span class="rw" id="tripFunds">现有 '+U.fmt(G.spirit)+' 灵石</span>' +
+        [['explore','游历',trip.exploreCost,true],['trial',trip.starterRaid?'迎战守径兽':'讨伐',trip.trialCost,false],['gather','采集',trip.gatherCost,false]].map(function(op){
+          var locked = !trip.available || G.spirit < op[2];
+          return '<button class="'+(op[3]?'primary':'')+'" data-act="'+op[0]+'" data-cost="'+op[2]+'" '+(locked?'disabled':'')+'>'+op[1]+' · '+U.fmt(op[2])+' 灵石</button>';
+        }).join('')+
+        '<div class="rw">采集：灵草与矿石各 '+trip.gatherMin+'–'+trip.gatherMax+' 份，带回 '+U.fmt(trip.gatherSpirit)+' 灵石。<br>讨伐：打赢至少可得 '+U.fmt(trip.victorySpirit)+' 灵石。游历：有 '+Math.round(trip.secretChance*100)+'% 概率直接进入秘境。</div>'+
+        (trip.starterRaid?'<div class="rw"><span class="tag jade">首次历练</span> 守径兽不会刷成首领，战胜后恢复普通讨伐。</div>':'')+
         '</div>';
     }
     h += '</div>';

@@ -433,3 +433,13 @@ button.danger:hover{background:linear-gradient(180deg,#6b2b24,#3d1914);border-co
 .trial-intent div{font-size:13px;color:var(--paper-dim)}
 .bat-skills button small{display:block;font-size:12px;font-weight:400;line-height:1.4;white-space:normal}
 @media(max-width:390px){.trial-routes{grid-template-columns:1fr}.bat-skills button{min-width:0}.trial-intent span{float:none;display:block}}
+
+/* 青云行记：低亮底色保持手机上可读，任务状态不只靠颜色。 */
+.journey-list{padding-left:20px;margin:.55rem 0}
+.journey-list li{position:relative;padding:6px 64px 6px 1px;min-height:30px;border-bottom:1px solid var(--line)}
+.journey-list li:last-child{border-bottom:0}
+.journey-list li.done{color:#b8d7ac}
+.journey-state{position:absolute;right:0;top:6px;font-size:12px;color:var(--paper-dim)}
+.journey-list .done .journey-state{color:#b8d7ac}
+.battle-manual-help{font-size:13px;padding:3px 0}
+#region-acts button:disabled{opacity:.45}

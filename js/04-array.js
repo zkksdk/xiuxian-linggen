@@ -93,11 +93,59 @@ D.FIRE = [
 D.FIREK = {};
 D.FIRE.forEach(function(f){ D.FIREK[f.k] = f; });
 
+// 配方槽允许同类矿石，但每个槽都需要单独的一枚。
+function forgeNeeds(mats){
+  var need = Object.create(null);
+  mats.forEach(function(k){ if (k) need[k] = (need[k] || 0) + 1; });
+  return need;
+}
+G.forgeAvailable = function(key,k1,k2,k3){
+  var need = forgeNeeds([k1,k2,k3]);
+  return Math.max(0, G.itemCount('ore',key) - (need[key] || 0));
+};
+G.forgeAutoPick = function(){
+  var keys = Object.keys(G.bag.ore).filter(function(k){ return D.OK[k] && G.itemCount('ore',k) > 0; });
+  var picked = [];
+  function score(k){
+    var o = D.OK[k], value = o.t * 1.6;
+    picked.forEach(function(pk){
+      var r = D.rel(o.el,D.OK[pk].el);
+      value += r === 'sheng' || r === 'bei' ? 1.1 : r === 'same' ? 0.6 : r === 'ke' || r === 'beke' ? -0.8 : 0;
+    });
+    return value;
+  }
+  for (var i=0;i<3;i++){
+    var valid = keys.filter(function(k){ return G.forgeAvailable(k,picked[0],picked[1],picked[2]) > 0; });
+    valid.sort(function(a,b){ return score(b)-score(a) || D.OK[b].t-D.OK[a].t || (a<b?-1:a>b?1:0); });
+    if (!valid.length) break;
+    picked.push(valid[0]);
+  }
+  return { k1:picked[0] || null, k2:picked[1] || null, k3:picked[2] || null };
+};
+
+/* 炼器签名只有一个入口，预览与实际成品共用修正系数。 */
+function forgeSignature(k1,k2,k3,fireK,pv){
+  var sig = G.sigFromForge(k1,k2,k3,fireK);
+  sig.tier = Math.max(0,(sig.tier || 0) + Math.max(-1,pv.lv) * 0.30);
+  sig.affix = (sig.affix || 0) + (pv.bonus > 1.8 ? 1 : 0);
+  sig.sp = pv.fire * 0.09;
+  return sig;
+}
+/* 对齐 genTreasure 的主品阶计算；随机项仅为 [-1, 1]。 */
+function forgeGrade(sig,offset){
+  var gearLuck = U.clamp(G.gatherBonuses().luck || 0, 0, 0.35);
+  var luck = (sig.luck || 1) * (1 + (G.rebirth.stars.luck || 0) * 0.08 + gearLuck);
+  var grade = sig.tier + offset + Math.floor((G.rebirth.count || 0) * 0.5) + Math.floor((luck-1)*3);
+  if (sig.minGrade !== undefined) grade = Math.max(grade,sig.minGrade);
+  return U.clamp(Math.round(grade),0,11);
+}
+
 G.forgePreview = function(k1,k2,k3,fireK){
-  var out = { rel:[], bonus:0, fire:0, lv:0, el:null, ok:false, msg:'' };
+  var out = { rel:[], bonus:0, fire:0, lv:0, el:null, ok:false, recipeOk:false, shortages:[], msg:'' };
   if (!k1 || !k2 || !k3){ out.msg = '需选择主料、辅料与引材'; return out; }
   var o1 = D.OK[k1], o2 = D.OK[k2], o3 = D.OK[k3];
   if (!o1||!o2||!o3){ out.msg = '材料错误'; return out; }
+  if (!D.FIREK[fireK]){ out.msg = '请选择火候'; return out; }
   out.el = o1.el;
   var pairs = [[o1,o2],[o1,o3],[o2,o3]];
   var bonus = 0;
@@ -113,20 +161,36 @@ G.forgePreview = function(k1,k2,k3,fireK){
   out.fire = f && f.els.indexOf(o1.el) >= 0 ? 1 : 0;
   var tierBonus = (o1.t-1)*0.95 + (o2.t-1)*0.55 + (o3.t-1)*0.40;
   out.lv = Math.round(bonus*0.85 + out.fire + tierBonus + (G.forgePower()-1));
-  out.ok = true;
-  out.msg = (out.fire ? '火候相合！' : '火候不合，事倍功半。') + (bonus>1.5?'　五行贯通，宝光内蕴。':bonus<0?'　五行相冲，恐难成形。':'');
+  out.recipeOk = true;
+  var need = forgeNeeds([k1,k2,k3]);
+  Object.keys(need).forEach(function(key){
+    var have = G.itemCount('ore',key);
+    if (have < need[key]) out.shortages.push({ key:key, name:D.OK[key].n, need:need[key], have:have });
+  });
+  out.ok = !out.shortages.length;
+  out.sig = forgeSignature(k1,k2,k3,fireK,out);
+  out.gradeMin = forgeGrade(out.sig,-1);
+  out.gradeMax = forgeGrade(out.sig,1);
+  out.msg = out.ok ?
+    (out.fire ? '火候相合！' : '火候不合，事倍功半。') +
+      (bonus>1.5?'　五行贯通，宝光内蕴。':bonus<0?'　五行相冲，品阶下调。':'') :
+    '材料不足：' + out.shortages.map(function(x){ return x.name+' 需 '+x.need+' / 有 '+x.have; }).join('、');
   return out;
 };
+
+function forgeImprintChance(ore,pv){
+  return U.clamp(0.26 + (pv.fire ? 0.13 : 0) + G.buildingLv('qifang') * 0.018 +
+    (G.rebirth.stars.luck || 0) * 0.02 + ore.t * 0.045, 0, 0.78);
+}
 
 /* 灵材烙印继承：材料只提供「词条类型」，数值在此刻按 类型+阶位+品质 现算
    继承来的词条不占「天生词条」的名额，最多额外 2 条 */
 G.infuseForge = function(t, mats, pv){
   var quality = 1 + (pv.fire ? 0.25 : 0) + (G.forgePower() - 1) * 0.3 + (pv.bonus > 1.2 ? 0.15 : 0);
-  var baseP = 0.26 + (pv.fire ? 0.13 : 0) + G.buildingLv('qifang') * 0.018 + (G.rebirth.stars.luck || 0) * 0.02;
   var got = [], from = [], chanceInfo = [];
   mats.forEach(function(k){
     var o = D.OK[k]; if (!o) return;
-    var p = U.clamp(baseP + o.t * 0.045, 0, 0.78);
+    var p = forgeImprintChance(o,pv);
     var types = G.matAffix(k);
     chanceInfo.push({ n:o.n, t:o.t, types:types, p:p });
     types.forEach(function(typeKey){
@@ -149,17 +213,11 @@ G.infuseForge = function(t, mats, pv){
 G.forge = function(k1,k2,k3,fireK){
   var pv = G.forgePreview(k1,k2,k3,fireK);
   if (!pv.ok){ XX.UI.toast(pv.msg); return null; }
-  if (!G.useItem('ore',k1,1) || !G.useItem('ore',k2,1) || !G.useItem('ore',k3,1)){
-    XX.UI.toast('材料不足'); return null;
-  }
+  // 先验证完整配方的库存，再一次性扣除。部分缺货时不消耗任何矿石。
+  var need = forgeNeeds([k1,k2,k3]);
+  Object.keys(need).forEach(function(key){ G.useItem('ore',key,need[key]); });
   G.stats.forges++;
-  var extraAffix = pv.bonus > 1.8 ? 1 : 0;
-  var sig = G.sigFromForge(k1, k2, k3, fireK);      // 机缘签名：材料驱动
-  sig.tier = Math.max(0, (sig.tier || 0) + Math.max(-1, pv.lv) * 0.30);
-  sig.affix = (sig.affix || 0) + extraAffix;
-  sig.sp = pv.fire * 0.09;
-  var t = G.genTreasure(sig);
-  pv.sig = sig;
+  var t = G.genTreasure(pv.sig);
   pv.infuse = G.infuseForge(t, [k1,k2,k3], pv);      // 灵材烙印继承
   G.addTreasure(t);
   var q = D.gradeName(t.g, t.s);
@@ -168,29 +226,37 @@ G.forge = function(k1,k2,k3,fireK){
   return t;
 };
 
-/* 预览：这批料大概能继承几条 */
-G.forgeInfusePreview = function(k1,k2,k3,fireK){
-  var pv = G.forgePreview(k1,k2,k3,fireK);
-  if (!pv.ok) return { n:0, list:[] };
-  var baseP = 0.27 + (pv.fire ? 0.13 : 0) + G.buildingLv('qifang') * 0.018 + (G.rebirth.stars.luck || 0) * 0.02;
-  var list = [], seen = {};
+/* 候选掷中率：若该类型没有被天生词条占用、且继承名额未满，
+   则列出的概率来自各个槽位的独立掷骰，而不是成品的无条件概率。 */
+G.forgeInfusePreview = function(k1,k2,k3,fireK,pv){
+  pv = pv || G.forgePreview(k1,k2,k3,fireK);
+  if (!pv.recipeOk) return { n:0, list:[] };
+  var byType = Object.create(null);
   [k1,k2,k3].forEach(function(k){
-    var o = D.OK[k]; if (!o) return;
-    var p = U.clamp(baseP + o.t * 0.045, 0, 0.78);
+    var o = D.OK[k], p = forgeImprintChance(o,pv);
     G.matAffix(k).forEach(function(tp){
-      if (seen[tp]) return;
-      seen[tp] = 1;
-      list.push({ type:tp, name: D.AFK[tp] ? D.AFK[tp].n : tp, tier:o.t, p:p, from:o.n });
+      if (!D.AFK[tp]) return;
+      var entry = byType[tp] || (byType[tp] = { type:tp,name:D.AFK[tp].n,tier:o.t,p:0,from:'',attempts:0,sources:[] });
+      entry.p += (1-entry.p)*p;
+      entry.attempts++;
+      entry.tier = Math.max(entry.tier,o.t);
+      if (entry.sources.indexOf(o.n) < 0) entry.sources.push(o.n);
     });
   });
-  list.sort(function(a,b){ return b.p - a.p; });
-  return { n: Math.min(2, list.length), list: list.slice(0, 4) };
+  var list = Object.keys(byType).map(function(tp){
+    var entry = byType[tp];
+    entry.from = entry.sources.join('、');
+    return entry;
+  });
+  list.sort(function(a,b){ return b.p-a.p || (a.type<b.type?-1:a.type>b.type?1:0); });
+  return { n:Math.min(2,list.length), list:list };
 };
 
 /* 精炼：消耗同属性矿石提升法宝 */
 G.refineCost = function(t){ return { ore: 2, spirit: Math.floor(80 * t.power * (1 + G.node*0.2)) }; };
 G.refine = function(tid){
   var t = G.treasureById(tid); if (!t) return;
+  if (t.g >= 11 && t.s >= 3){ XX.UI.toast('已至仙品极位，无法再精炼'); return; }
   var c = G.refineCost(t);
   if (G.spirit < c.spirit){ XX.UI.toast('灵石不足（需 '+U.fmt(c.spirit)+'）'); return; }
   // 找两枚同属性矿石
@@ -203,7 +269,6 @@ G.refine = function(tid){
   cands.forEach(function(k){ while (left>0 && G.bag.ore[k] > 0){ G.useItem('ore',k,1); left--; } });
   if (t.s < 3){ t.s += 1; }
   else if (t.g < 11){ t.g += 1; t.s = 0; }
-  else { XX.UI.toast('已至仙品极位，无法再精炼'); }
   t.power = D.gv(t.g, t.s) * (1 + t.affixes.length*0.22);
   G.log('精炼 <b class="val">'+t.name+'</b> → <span class="tag gold">'+D.gradeName(t.g,t.s)+'</span>');
   G.recalc();

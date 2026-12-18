@@ -58,6 +58,7 @@ G.newState = function(){
     logs: [], _wound: 0,
     guide: 0,
     rootTrial: {best:{},reward:null},
+    journey: {gathered:false,defeated:false,claimed:false},
     last: Date.now()
   };
 };
@@ -109,6 +110,7 @@ G.init = function(){
   var fixedN = G.repairTreasures();
   if (fixedN && G.log) G.log('修复了 <b class="val">'+fixedN+'</b> 条异常词条数值');
   G.restoreInterruptedBattle();
+  G.clampRoots();
   G.syncUnlock();
   G.recalc();
 };
@@ -145,6 +147,7 @@ G.newGame = function(keepRebirth){
   var stats = keepRebirth ? G.stats : null;
   var seen  = keepRebirth ? G.seen  : null;
   var trial = keepRebirth ? G.rootTrial : null;
+  var journey = keepRebirth ? G.journey : null;
   var nm    = G.name || '无名散修';
 
   var st = G.newState();
@@ -155,6 +158,7 @@ G.newGame = function(keepRebirth){
   if (stats) { G.stats = stats; }
   if (seen)  { G.seen = seen; }
   if (trial) { G.rootTrial = trial; }
+  if (journey) { G.journey = journey; }
   G.rollInitialRoots();
   G.applyRebirthStart();
   G.recalc();
@@ -181,7 +185,10 @@ G.rollInitialRoots = function(){
 
 /* ============ 灵根基础计算 ============ */
 G.clampRoots = function(){
-  D.RK.forEach(function(k){ G.roots[k] = U.clamp(Math.round(G.roots[k]*10)/10, 0, 100); });
+  D.RK.forEach(function(k){
+    var v=G.roots[k];
+    G.roots[k] = U.clamp(Math.round((Number.isFinite(v)?v:0)*10)/10, 0, 100);
+  });
 };
 G.rootKeys = function(){
   return D.RK.filter(function(k){ return (G.roots[k]||0) > 0.5; });
@@ -965,7 +972,7 @@ G.validSnapshot = function(d){
   return !!d && d.ver === 2 && Number.isInteger(d.node) && d.node >= 0 && d.node <= D.MAXNODE &&
     Number.isFinite(d.qi) && d.qi >= 0 && Number.isFinite(d.spirit) && d.spirit >= 0 &&
     d.roots && typeof d.roots === 'object' && !Array.isArray(d.roots) &&
-    D.RK.every(function(k){ return d.roots[k] === undefined ||
+    D.RK.every(function(k){ return d.roots[k] == null ||
       (Number.isFinite(d.roots[k]) && d.roots[k] >= 0 && d.roots[k] <= 100); });
 };
 G.importSnapshot = function(d){
@@ -1015,8 +1022,9 @@ G.settleOffline = function(){
   var qi = rate * eff * 0.5;                       // 离线 50%
   var sp = G.sectSpiritRate() * eff * 0.6;
   var hb = {}, or = {};
-  var hrate = G.sectHerbRate() * eff * 0.5;
-  var orate = G.sectOreRate() * eff * 0.5;
+  // 宗门灵材产量是每分钟；离线时长用秒，换算后只结算完整材料。
+  var hrate = Math.floor(G.sectHerbRate() * eff / 60 * 0.5);
+  var orate = Math.floor(G.sectOreRate() * eff / 60 * 0.5);
   for (var i=0;i<Math.min(hrate, 400);i++){ var k=G.randHerbKey(); hb[k]=(hb[k]||0)+1; }
   for (var j=0;j<Math.min(orate, 400);j++){ var k2=G.randOreKey(); or[k2]=(or[k2]||0)+1; }
 

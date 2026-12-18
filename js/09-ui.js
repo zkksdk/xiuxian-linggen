@@ -106,6 +106,11 @@ UI.handle = function(act, arg, el){
     case 'usePresetPill': G2.usePresetPill(arg); break;
 
     case 'goalGo': UI.goalGo(arg); break;
+    case 'journeyClaim': if (G2.claimJourney()) UI.renderAll(); break;
+    case 'journeyGo':
+      if (arg === 'roots') { UI.switchTab('roots'); UI.handle('scrollTrial'); }
+      if (arg === 'explore') { UI.st.region = 'r0'; UI.scrollToSel = true; UI.switchTab('explore'); }
+      break;
     case 'scrollTrial': { var entry = U.$('#root-trial'); if (entry) entry.scrollIntoView({block:'nearest'}); break; }
     case 'rootTrialStart': G2.startRootTrial(arg); break;
     case 'rootTrialClaim': UI.confirmRootTrial(arg); break;
@@ -662,9 +667,10 @@ UI.renderBattle = function(){
   B.log.slice(-60).forEach(function(l){ h += '<div class="'+l.c+'">'+l.t+'</div>'; });
   h += '</div>';
   // 技能
+  if (!B.trial && !B.auto && !B.over) h += '<div class="sub battle-manual-help">'+(B.waiting?'轮到你出手':'等待对方行动')+' · 冷却随双方行动推进</div>';
   h += '<div class="bat-skills">';
   a.skills.forEach(function(s,i){
-    var dis = B.trial ? !G.canRootTrialSkill(B,i) : (B.over || s.cur>0 || !B.waiting && !B.auto);
+    var dis = B.trial ? !G.canRootTrialSkill(B,i) : !G.canBattleSkill(B,i);
     h += '<button class="'+(dis?'':'primary')+'" data-act="batSkill" data-arg="'+i+'" '+(dis?'disabled':'')+'>' +
          s.n + (B.trial ? '<small>'+s.d+'</small>' : (s.cur>0 ? ' <span class="tag mute">'+s.cur+'</span>' : ' <span class="tag mute">'+(s.pow||1).toFixed(1)+'×</span>')) + '</button>';
   });

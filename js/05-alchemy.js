@@ -8,89 +8,132 @@ var U = XX.U, D = XX.D, G = XX.G;
 D.PILL_QNAME = ['','下品','中品','上品','极品','完美'];
 
 /* 丹药槽位：君 ×1 / 臣 ×2 / 佐 ×2 / 使 ×1 */
-G.alchPreview = function(comp){
-  var out = { ok:false, power:0, q:1, kind:null, el:null, year:0, steps:[], msg:'' };
-  var jun = comp.jun ? D.HK[comp.jun] : null;
-  if (!jun){ out.msg = '尚无君药——君臣佐使，君为药主'; return out; }
-  var chen = (comp.chen||[]).filter(Boolean).map(function(k){ return D.HK[k]; }).filter(Boolean);
-  var zuo  = (comp.zuo ||[]).filter(Boolean).map(function(k){ return D.HK[k]; }).filter(Boolean);
-  var shi  = comp.shi ? D.HK[comp.shi] : null;
-
-  out.kind = jun.pill;
-  out.el = jun.el;
-  var year = U.rnd(jun.y[0], jun.y[1]);
-  out.year = Math.round(year);
-
-  var power = jun.t * 3.0 + year/22;
-  var step = [];
-  step.push('君药 <b class="val">'+jun.n+'</b>（'+D.ROOT[jun.el].n+'·'+jun.t+'阶·'+out.year+'年）定其性为「'+D.PILLS[jun.pill].n+'」');
-
-  // 臣：主增益
-  var cm = 0;
-  chen.forEach(function(h){
-    var r = D.rel(h.el, jun.el);
-    var add = r==='same'?0.28 : (r==='sheng'||r==='bei')?0.38 : (r==='ke'||r==='beke')?-0.32 : 0.06;
-    cm += add;
-    step.push('臣药 '+h.n+'（'+D.relName[r]+'）'+(add>0?'增益':'减损')+' '+Math.abs(Math.round(add*100))+'%');
-  });
-  // 佐：辅助且解毒
-  var zm = 0;
-  zuo.forEach(function(h){
-    var r = D.rel(h.el, jun.el);
-    var add = (r==='same'?0.18 : (r==='sheng'||r==='bei')?0.24 : (r==='ke'||r==='beke')?-0.18 : 0.05);
-    zm += add;
-    step.push('佐药 '+h.n+'（'+D.relName[r]+'）'+(add>0?'增益':'减损')+' '+Math.abs(Math.round(add*100))+'%');
-  });
-  // 使：引导
-  var sm = 0;
-  if (shi){
-    var r2 = D.rel(shi.el, jun.el);
-    sm = (r2==='same'?0.22 : (r2==='sheng'||r2==='bei')?0.30 : (r2==='ke'||r2==='beke')?-0.20 : 0.05);
-    step.push('使药 '+shi.n+'（'+D.relName[r2]+'）引药归经，'+(sm>0?'增效':'减效')+' '+Math.abs(Math.round(sm*100))+'%');
-  } else {
-    step.push('无使药引经，药力难以直达。');
-  }
-  var mul = (1 + cm) * (1 + zm*0.7) * (1 + sm);
-  if (mul < 0.2) mul = 0.2;
-  power *= mul * G.alchPower();
-  out.power = power;
-  // 品质：综合「君药阶数 + 年份 + 配伍增益 + 丹道造诣」
-  var score = (jun.t - 1) * 2
-            + Math.min(year, 200) / 60
-            + (mul - 1) * 2.2
-            + (G.alchPower() - 1) * 2;
-  out.score = score;
-  var q = 1;
-  if (score >= 1.6) q = 2;
-  if (score >= 3.2) q = 3;
-  if (score >= 5.0) q = 4;
-  if (score >= 7.4) q = 5;
-  out.q = U.clamp(q, 1, 5);
-  out.steps = step;
-  out.ok = true;
-  return out;
+function herb(k){
+  return typeof k === 'string' && Object.prototype.hasOwnProperty.call(D.HK,k) ? D.HK[k] : null;
+}
+function relation(h,jun){
+  return D.rel(h.el,jun.el);
+}
+function inventory(k){
+  var n = G.itemCount('herb',k);
+  return Number.isFinite(n) ? Math.max(0,Math.floor(n)) : 0;
+}
+G.alchRemaining = function(comp,key){
+  if (!herb(key)) return 0;
+  comp = comp || {};
+  var used = [comp.jun,comp.shi].concat(comp.chen||[],comp.zuo||[])
+    .filter(function(k){ return k === key; }).length;
+  return Math.max(0,inventory(key)-used);
 };
+G.suggestAlch = function(preferredJun){
+  var stock = Object.create(null);
+  var ordered = D.HERBS.filter(function(h){ return (stock[h.k]=inventory(h.k))>0; })
+    .sort(function(a,b){ return b.t - a.t || a.k.localeCompare(b.k); });
+  if (!ordered.length) return null;
+  var jun = herb(preferredJun);
+  if (!jun || stock[jun.k]<=0) jun = ordered[0];
+  stock[jun.k]--;
+  var supports = ordered.map(function(h){
+    var r=relation(h,jun);
+    return {h:h, rank:r==='sheng'||r==='bei'?2:r==='same'?1:0};
+  }).filter(function(s){ return s.rank>0; }).sort(function(a,b){
+    return b.rank-a.rank || a.h.t-b.h.t || a.h.k.localeCompare(b.h.k);
+  });
+  function take(){
+    var s=supports.find(function(s){return stock[s.h.k]>0;});
+    if (!s) return null;
+    stock[s.h.k]--;
+    return s.h.k;
+  }
+  // 强配伍优先放臣，其次使，最后佐；同增益优先消耗低阶辅药。
+  var chen=[take(),take()], shi=take(), zuo=[take(),take()];
+  return {jun:jun.k,chen:chen,zuo:zuo,shi:shi};
+};
+function quality(score){
+  return score>=7.4?5:score>=5.0?4:score>=3.2?3:score>=1.6?2:1;
+}
+function outcome(ctx,year){
+  var score=(ctx.jun.t-1)*2 + Math.min(year,200)/60 +
+    (ctx.mul-1)*2.2 + (ctx.mastery-1)*2;
+  return {score:score,q:quality(score),power:(ctx.jun.t*3+year/22)*ctx.mul*ctx.mastery};
+}
+function alchModel(comp){
+  var ctx={ok:false,power:0,q:1,kind:null,el:null,year:0,needs:[],steps:[],msg:''};
+  if (!comp || !comp.jun){ctx.msg='尚无君药——君臣佐使，君为药主';return ctx;}
+  if ((comp.chen!=null && (!Array.isArray(comp.chen)||comp.chen.length>2)) ||
+      (comp.zuo!=null && (!Array.isArray(comp.zuo)||comp.zuo.length>2))){
+    ctx.msg='配方无效：臣药和佐药各最多两味';return ctx;
+  }
+  var slots=[comp.jun].concat(comp.chen||[],comp.zuo||[],[comp.shi])
+    .filter(function(k){return k!==null && k!==undefined;});
+  var need=Object.create(null);
+  for(var i=0;i<slots.length;i++){
+    if(!herb(slots[i])){ctx.msg='配方含未知灵草，请清空后重新配伍';return ctx;}
+    need[slots[i]]=(need[slots[i]]||0)+1;
+  }
+  ctx.needs=Object.keys(need).map(function(k){
+    return {key:k,name:herb(k).n,count:need[k],have:inventory(k)};
+  });
+  var lacks=ctx.needs.filter(function(n){return n.count>n.have;});
+  if(lacks.length){
+    ctx.msg='灵草不足：'+lacks.map(function(n){return n.name+'（需 '+n.count+' 株，现有 '+n.have+' 株）';}).join('、');
+    return ctx;
+  }
 
+  var jun=ctx.jun=herb(comp.jun);
+  ctx.kind=jun.pill;ctx.el=jun.el;ctx.yearMin=jun.y[0];ctx.yearMax=jun.y[1];
+  ctx.mastery=G.alchPower();
+  function aux(keys,role,same,sheng,ke,neutral){
+    var acc=0;
+    keys.filter(function(k){return k!==null && k!==undefined;}).forEach(function(k){
+      var h=herb(k), r=relation(h,jun);
+      var add=r==='same'?same:r==='sheng'||r==='bei'?sheng:r==='ke'||r==='beke'?ke:neutral;
+      acc+=add;
+      ctx.steps.push(role+' '+h.n+'（'+D.relName[r]+'）'+(add>0?'增益':'减损')+' '+Math.abs(Math.round(add*100))+'%');
+    });
+    return acc;
+  }
+  var cm=aux(comp.chen||[],'臣药',.28,.38,-.32,.06);
+  var zm=aux(comp.zuo||[],'佐药',.18,.24,-.18,.05);
+  var sm=comp.shi ? aux([comp.shi],'使药',.22,.30,-.20,.05):0;
+  if(!comp.shi)ctx.steps.push('无使药引经，不计使药加成。');
+  ctx.mul=Math.max(.2,(1+cm)*(1+zm*.7)*(1+sm));
+  ctx.ok=true;
+  return ctx;
+}
+function describe(ctx,actualYear){
+  return '君药 <b class="val">'+ctx.jun.n+'</b>（'+D.ROOT[ctx.jun.el].n+'·'+ctx.jun.t+'阶·'+
+    (actualYear===undefined ? ctx.yearMin+'–'+ctx.yearMax+'年，开炉时确定' : actualYear+'年')+
+    '）定其性为「'+D.PILLS[ctx.kind].n+'」';
+}
+G.alchPreview = function(comp){
+  var pv=alchModel(comp);
+  if(!pv.ok)return pv;
+  var low=outcome(pv,pv.yearMin),high=outcome(pv,pv.yearMax);
+  pv.year=(pv.yearMin+pv.yearMax)/2;
+  var mid=outcome(pv,pv.year);
+  pv.q=mid.q;pv.power=mid.power;pv.score=mid.score;
+  pv.powerMin=low.power;pv.powerMax=high.power;pv.qMin=low.q;pv.qMax=high.q;
+  pv.steps.unshift(describe(pv));
+  return pv;
+};
 G.alch = function(comp){
-  var pv = G.alchPreview(comp);
-  if (!pv.ok){ XX.UI.toast(pv.msg); return null; }
-  // 校验材料
-  var need = {};
-  ['jun'].forEach(function(s){ if (comp[s]) need[comp[s]] = (need[comp[s]]||0)+1; });
-  ['chen','zuo'].forEach(function(s){ (comp[s]||[]).forEach(function(k){ if(k) need[k]=(need[k]||0)+1; }); });
-  if (comp.shi) need[comp.shi] = (need[comp.shi]||0)+1;
-  for (var k in need){ if (G.itemCount('herb', k) < need[k]){ XX.UI.toast('灵草不足：'+D.HK[k].n); return null; } }
-  for (var k2 in need) G.useItem('herb', k2, need[k2]);
-
+  var pv=alchModel(comp);
+  if(!pv.ok){XX.UI.toast(pv.msg);return null;}
+  var year=Math.round(U.rnd(pv.yearMin,pv.yearMax));
+  var result=outcome(pv,year);
+  pv.needs.forEach(function(n){ G.useItem('herb',n.key,n.count); });
+  pv.steps.unshift(describe(pv,year));
+  pv.year=year;pv.q=result.q;pv.power=result.power;pv.score=result.score;
   G.stats.pills++;
   var pill = {
-    id: 'P' + Date.now() + Math.floor(Math.random()*1000),
-    name: D.PILL_QNAME[pv.q] + D.PILLS[pv.kind].n,
-    kind: pv.kind, q: pv.q, power: pv.power, el: pv.el, year: pv.year
+    id:'Pcraft'+(G.seq++),
+    name:D.PILL_QNAME[pv.q]+D.PILLS[pv.kind].n,
+    kind:pv.kind,q:pv.q,power:pv.power,el:pv.el,year:pv.year
   };
   G.customPills.push(pill);
   G.log('炼成 <b class="val">'+pill.name+'</b>（药力 '+pv.power.toFixed(2)+'）');
-  XX.UI && XX.UI.alchResult && XX.UI.alchResult(pill, pv);
+  XX.UI && XX.UI.alchResult && XX.UI.alchResult(pill,pv);
   return pill;
 };
 
@@ -202,12 +245,16 @@ D.FORMS = [
 D.FORMK = {}; D.FORMS.forEach(function(f){ D.FORMK[f.k] = f; });
 
 /* 推演 */
+var FORM_MIN=.85, FORM_VARIATION=.06;
+function formLevel(score){ return score<FORM_MIN ? 0 : U.clamp(Math.round(score*2.6),1,5); }
+function formArg(dict,key){
+  return typeof key==='string' && Object.prototype.hasOwnProperty.call(dict,key) ? dict[key] : null;
+}
 G.formPreview = function(formK, gongK, ganK){
-  var o = { ok:false, score:0, lv:0, rate:'', msg:'', cost:0 };
-  var f = D.FORMK[formK], g = D.GK[gongK], gn = D.GANK[ganK];
-  if (!f||!g||!gn) return o;
-  var sc = f.base;
-  var notes = [];
+  var o={ok:false,score:0,lv:0,lvMin:0,lvMax:0,canFail:false,canUpgrade:false,canBuild:false,msg:'请选择阵法、九宫和天干',cost:0,notes:[]};
+  var f=formArg(D.FORMK,formK), g=formArg(D.GK,gongK), gn=formArg(D.GANK,ganK);
+  if(!f||!g||!gn)return o;
+  var sc=f.base, notes=[];
   // 宫 与 干
   var r1 = D.rel(g.el, gn.el);
   if (r1 === 'same'){ sc += 0.25; notes.push('宫干同属，气机相合 +25%'); }
@@ -223,31 +270,43 @@ G.formPreview = function(formK, gongK, ganK){
     else if (r2 === 'ke' || r2 === 'beke'){ sc -= 0.25; notes.push('阵宫相克，阵纹难成 -25%'); }
   }
   sc += (G.formPower() - 1) * 0.6;
-  sc += U.rnd(-0.06, 0.06);
-  o.score = sc;
-  o.notes = notes;
-  o.cost = Math.floor(300 * Math.pow(1.6, G.node/3));
-  if (sc < 0.85){ o.ok = false; o.msg = '推演不谐，天地之气驳杂，恐难成阵。'; o.lv = 0; }
-  else {
-    o.lv = U.clamp(Math.round(sc * 2.6), 1, 5);
-    o.ok = true;
-    o.msg = '推演成功，可成 ' + o.lv + ' 级阵法。';
-  }
+  o.score=sc; o.scoreMin=sc-FORM_VARIATION; o.scoreMax=sc+FORM_VARIATION;
+  o.notes=notes;
+  o.cost=Math.floor(300*Math.pow(1.6,G.node/3));
+  o.lvMax=formLevel(o.scoreMax);
+  o.ok=o.lvMax>0;
+  o.lv=o.ok ? formLevel(Math.max(FORM_MIN,sc)) : 0;
+  o.lvMin=o.ok ? formLevel(Math.max(FORM_MIN,o.scoreMin)) : 0;
+  o.canFail=o.ok && o.scoreMin<FORM_MIN;
+  var old=G.arrays[formK], oldLevel=old?old.lv:0;
+  o.canUpgrade=o.ok&&o.lvMax>oldLevel;
+  o.canBuild=o.canUpgrade&&G.spirit>=o.cost;
+  if(!o.ok)o.msg='此组合无法成阵，调整宫干或提升阵道后再试。';
+  else if(!o.canUpgrade)o.msg='现有阵法不弱于此配方，无需更换。';
+  else if(!o.canBuild)o.msg='灵石不足（需 '+U.fmt(o.cost)+'）';
+  else if(o.canFail||o.lvMin<=oldLevel)o.msg='可能失败或未能升级，仅在成功升级时扣除灵石。';
+  else o.msg='此配方可成阵，仅在落阵时确定最终等级。';
   return o;
 };
-G.builFormation = function(formK, gongK, ganK){
-  var pv = G.formPreview(formK, gongK, ganK);
-  if (!pv.ok){ XX.UI.toast(pv.msg); return; }
-  var f = D.FORMK[formK];
-  var cur = G.arrays[formK];
-  if (cur && cur.lv >= pv.lv){ XX.UI.toast('现有阵法（'+cur.lv+'级）不弱于此阵，无需更换；未扣灵石'); return; }
-  if (G.spirit < pv.cost){ XX.UI.toast('灵石不足（需 '+U.fmt(pv.cost)+'）'); return; }
+G.builFormation = function(formK,gongK,ganK){
+  var pv=G.formPreview(formK,gongK,ganK);
+  if(!pv.ok){XX.UI.toast(pv.msg);return;}
+  var f=formArg(D.FORMK,formK);
+  if(!f)return;
+  var cur=G.arrays[formK], top=pv.lvMax===undefined?pv.lv:pv.lvMax;
+  if(cur&&cur.lv>=top){XX.UI.toast('现有阵法（'+cur.lv+'级）不弱于此阵，无需更换；未扣灵石');return;}
+  if(G.spirit<pv.cost){XX.UI.toast('灵石不足（需 '+U.fmt(pv.cost)+'）');return;}
+  // 按实际落阵掷一次。失败或同阶不充当升级，不扣材料也不增次数。
+  var score=pv.scoreMin===undefined?pv.score:U.rnd(pv.scoreMin,pv.scoreMax);
+  var lv=pv.scoreMin===undefined?pv.lv:formLevel(score);
+  if(!lv){XX.UI.toast('阵势未成，未扣灵石。');return;}
+  if(cur&&cur.lv>=lv){XX.UI.toast('此次落阵未超过现有等级，未扣灵石。');return;}
   G.addSpirit(-pv.cost);
   G.stats.forms++;
-  G.arrays[formK] = { lv: pv.lv, power: pv.score, gong: gongK, gan: ganK, el:f.el };
-  G.log('布下 <b class="val">'+f.n+'</b>（'+pv.lv+'级）——'+f.desc.replace('/级','×'+pv.lv));
+  G.arrays[formK]={lv:lv,power:score,gong:gongK,gan:ganK,el:f.el};
+  G.log('布下 <b class="val">'+f.n+'</b>（'+lv+'级）——'+f.desc.replace('/级','×'+lv));
   G.recalc();
-  XX.UI.toast('布阵成功：' + f.n + ' ' + pv.lv + '级');
+  XX.UI.toast('布阵成功：'+f.n+' '+lv+'级');
 };
 G.formEff = function(){
   var out = { atk:0, def:0, hp:0, cult:0, luck:0, sect:0, all:0 };

@@ -86,6 +86,25 @@ UI.liveTick = function(){
   var spn = U.$('#spiritHud');
   if (spn) spn.textContent = U.fmt(G.spirit);
 
+  // 灵石是动态收入，停留在探索页也应在凑足费用时立刻可出发。
+  var region=U.$('#region-acts');
+  if (UI.tab==='explore' && region){
+    var avail=G.exploreInfo(region.dataset.region).available;
+    region.querySelectorAll('button[data-cost]').forEach(function(b){
+      var disabled=!avail||G.spirit<Number(b.dataset.cost);
+      if (b.disabled!==disabled) b.disabled=disabled;
+    });
+    var funds=U.$('#tripFunds'), value='现有 '+U.fmt(G.spirit)+' 灵石';
+    if (funds && funds.textContent!==value) funds.textContent=value;
+  }
+
+  var formButton=U.$('#formation-build');
+  if (formButton){
+    var fm=UI.st.form, fInfo=G.formPreview(fm.form,fm.gong,fm.gan), note=U.$('#formation-note');
+    if (formButton.disabled===fInfo.canBuild) formButton.disabled=!fInfo.canBuild;
+    if (note && note.textContent!==fInfo.msg) note.textContent=fInfo.msg;
+  }
+
   // 标签栏红点每 2 秒刷新一次
   UI._tabTick = (UI._tabTick || 0) + 1;
   if (UI._tabTick % 4 === 0) UI.renderTabs();

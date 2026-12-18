@@ -165,6 +165,14 @@ G.deal = function(att, def, skill, isAlly){
   return dmg;
 };
 
+/* 冷却按已结算的行动递减，等待指令与切换倍速都不推进冷却。 */
+function resolveCooldowns(B, used){
+  B.ally.skills.forEach(function(s){
+    if (s === used) s.cur = s.cd || 0;
+    else if (s.cur > 0) s.cur--;
+  });
+}
+
 /* 玩家行动 */
 G.allyAct = function(skillIdx){
   var B = G.battle; if (!B || B.over) return;
@@ -172,7 +180,7 @@ G.allyAct = function(skillIdx){
   if (sk.cur > 0) return;
   if (sk.sp && sk.k === 'sp_dao'){ G.blog('sys','你运转太上忘情之法，心神俱寂。'); }
   G.deal(B.ally, B.foe, sk, true);
-  if (sk.cd > 0) sk.cur = sk.cd + 1;
+  resolveCooldowns(B, sk);
   // 治疗
   if (sk.heal){
     var h = Math.floor(B.ally.maxhp * sk.heal * (1 + B.ally.heal));
@@ -193,7 +201,7 @@ G.allyAct = function(skillIdx){
   // 叠浪：再行动
   if (G.hasSpecial('double') && Math.random() < 0.18){
     G.blog('sys', '潮汐叠浪，你再度出手！');
-    B.timer = 0; B.extra = true;
+    B.timer = 0; B.turn++;
     return;
   }
   B.timer = 0; B.turn++;
@@ -203,7 +211,11 @@ G.allyAct = function(skillIdx){
 /* 敌人行动 */
 G.foeAct = function(){
   var B = G.battle; if (!B || B.over) return;
-  if (B.foe.stun > 0){ B.foe.stun--; G.blog('sys', B.foe.name + ' 被定住，动弹不得。'); B.timer=0; B.actor='ally'; return; }
+  resolveCooldowns(B);
+  if (B.foe.stun > 0){
+    B.foe.stun--; G.blog('sys', B.foe.name + ' 被定住，动弹不得。');
+    B.timer=0; B.turn++; B.actor='ally'; return;
+  }
   var sk = { pow: 1.0 };
   // 敌人偶尔用大招
   if (Math.random() < (B.foe.boss ? 0.35 : 0.2)){ sk = { pow: 1.6 }; G.blog('sys', B.foe.name + ' 蓄势待发，使出杀招！'); }
@@ -215,6 +227,7 @@ G.foeAct = function(){
     G.blog('sys', '反噬之力灼伤 ' + B.foe.name + '，伤害 ' + U.fmt(back));
   }
   if (B.ally.hp <= 0) return G.endBattle(false);
+  if (B.foe.hp <= 0) return G.endBattle(true);  // 普通反噬也能结束战斗
   if (B.ally.buff.t > 0){ B.ally.buff.t--; if (B.ally.buff.t === 0){ B.ally.buff.atk = 0; B.ally.buff.def = 0; } }
   // 来历·雷罚：受击反伤
   if (B.lastFoeDmg > 0 && G.hasOrigin('backlash')){
@@ -252,45 +265,50 @@ G.autoPick = function(){
 /* 战斗主循环 */
 G.battleTick = function(dt){
   var B = G.battle;
-  if (!B || B.over || B.trial) return;
+  if (!B || B.over || B.trial || (B.waiting && !B.auto)) return;
   var spd = G.battleSpeed * (G.battleHold ? 3 : 1);
-  var step = dt * spd;
-  B.timer += step;
-  var interval = 0.78;
-  // 技能冷却（每回合推进一次）
-  B.cdAcc = (B.cdAcc||0) + step;
-  if (B.cdAcc >= interval){
-    B.cdAcc = 0;
-    B.ally.skills.forEach(function(s){ if (s.cur > 0) s.cur--; });
-  }
-  if (B.timer < interval) return;
+  B.timer += dt * spd;
+  if (B.timer < 0.78) return;
   B.timer = 0;
   if (!B.actor) B.actor = (B.ally.spd >= B.foe.spd ? 'ally' : 'foe');
   if (B.actor === 'ally'){
-    if (B.auto){ G.allyAct(G.autoPick()); }
-    else { B.waiting = true; XX.UI.renderBattle(); return; }
-  } else {
-    G.foeAct();
-  }
+    if (B.auto) G.allyAct(G.autoPick());
+    else { B.waiting = true; XX.UI.renderBattle(); }
+  } else G.foeAct();
 };
 
+G.canBattleSkill = function(B, idx){
+  if (!B || B.over || B.trial || B.auto || !B.waiting || B.actor !== 'ally') return false;
+  var skill = B.ally.skills[idx];
+  return !!skill && !(skill.cur > 0);
+};
 G.battleManual = function(idx){
   var B = G.battle; if (!B || B.over) return;
   if (B.trial) return G.playRootTrialTurn(idx);
-  if (B.actor !== 'ally' || (!B.auto && !B.waiting)) return;
-  if (!B.ally.skills[idx] || B.ally.skills[idx].cur > 0) return;
+  if (!G.canBattleSkill(B, idx)) return;
   B.waiting = false;
   G.allyAct(idx);
   XX.UI.renderBattle();
 };
-G.battleToggleAuto = function(){ if (G.battle && !G.battle.trial) G.battle.auto = !G.battle.auto; XX.UI.renderBattle(); };
+G.battleToggleAuto = function(){
+  var B = G.battle;
+  if (!B || B.over || B.trial) return;
+  B.auto = !B.auto;
+  if (B.auto && B.waiting){ B.waiting = false; B.timer = 0; }
+  XX.UI.renderBattle();
+};
 G.battleSetSpeed = function(s){ G.battleSpeed = s; XX.UI.renderBattle(); };
 G.battleFlee = function(){
-  var B = G.battle; if (!B) return;
+  var B = G.battle; if (!B || B.over) return;
   if (B.trial){ G.endBattle(false,true); return; }
   if (B.cfg.kind === 'tribulation' || B.cfg.kind === 'ascend'){ XX.UI.toast('天劫之下，无处可逃！'); return; }
   if (Math.random() < 0.6){ G.blog('sys','你且战且退，脱离了战斗。'); G.endBattle(false, true); }
-  else { B.fleeTried++; G.blog('bad','退路被截断，逃跑失败！'); B.timer = 0; B.actor='foe'; }
+  else {
+    B.fleeTried++; G.blog('bad','退路被截断，逃跑失败！');
+    if (B.actor === 'ally'){ resolveCooldowns(B); B.turn++; }
+    B.waiting = false; B.timer = 0; B.actor='foe';
+    XX.UI.renderBattle();
+  }
 };
 
 G.endBattle = function(win, fled){
